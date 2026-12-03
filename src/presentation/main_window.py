@@ -168,7 +168,10 @@ class MainWindow(QMainWindow):
         nav.addWidget(self.btn_ecuaciones)
         nav.addWidget(self._structured_nav_button("matrices"))
         nav.addWidget(self._structured_nav_button("discrete"))
-        nav.addWidget(_label("Geometría", "nav-group"))
+        nav.addWidget(_label("Geometría y Vectores", "nav-group"))
+        nav.addWidget(self._structured_nav_button("vectors"))
+        nav.addWidget(self._structured_nav_button("analytic_geometry_3d"))
+        nav.addWidget(self._structured_nav_button("coordinates"))
         nav.addWidget(self._structured_nav_button("geometry"))
         nav.addWidget(self._structured_nav_button("analytic_geometry"))
         self.btn_graficadora = self._nav_button("Graficadora", "graphing", "graph")
@@ -240,8 +243,18 @@ class MainWindow(QMainWindow):
             *(self.structured_nav[key] for key in
               ("definite_integrals", "vector_calculus", "ode")),
             self.btn_ecuaciones,
-            *(self.structured_nav[key] for key in
-              ("matrices", "discrete", "geometry", "analytic_geometry")),
+            *(
+                self.structured_nav[key]
+                for key in (
+                    "matrices",
+                    "discrete",
+                    "vectors",
+                    "analytic_geometry_3d",
+                    "coordinates",
+                    "geometry",
+                    "analytic_geometry",
+                )
+            ),
             self.btn_graficadora,
             self.btn_historial,
             self.btn_new,
@@ -982,6 +995,12 @@ class MainWindow(QMainWindow):
         else:
             try:
                 structured = self.current_module_id in STRUCTURED_MODULES
+                if (
+                    self.current_module_id == "coordinates"
+                    and self.structured_op_combo.currentData()
+                    in {"surface_to_cylindrical", "surface_to_spherical"}
+                ):
+                    structured = False
                 if self.current_module_id == "matrices":
                     ast = None
                     normalized = parse_matrix_input(text).source

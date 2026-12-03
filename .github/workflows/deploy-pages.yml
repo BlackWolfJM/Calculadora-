@@ -31,9 +31,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install sympy lark numpy pytest
 
-      - name: Verify Python web bridge, P0 integrity & bundle math-core.zip
+      - name: Verify Python web bridge, P0 integrity, vectorial & bundle math-core.zip
         run: |
-          pytest tests/unit/application/test_web_bridge.py tests/unit/math/test_p0_integrity.py -q
+          pytest tests/unit/application/test_web_bridge.py tests/unit/math/test_p0_integrity.py tests/unit/modules/test_vectorial_phase1.py -q
           python scripts/bundle_math_core.py
 
       - name: Setup Node.js

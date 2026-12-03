@@ -336,6 +336,8 @@ def preview_latex_json(payload_json: str) -> str:
             )
 
         structured = module_id in STRUCTURED_MODULES and module_id != "matrices"
+        if module_id == "coordinates" and "=" in expression:
+            structured = False
         normalized = _get_normalizer().normalize(expression)
         parser = _get_parser()
         ast_node = parser.parse(expression, structured=structured)

@@ -365,13 +365,31 @@ export function App() {
     [modules]
   );
 
+  const vectorialModules = useMemo(
+    () =>
+      modules.filter((m) =>
+        ["vectors", "analytic_geometry_3d", "coordinates", "vector_calculus"].includes(
+          m.id
+        )
+      ),
+    [modules]
+  );
+
   const appliedModules = useMemo(
     () =>
       modules.filter(
         (m) =>
-          !["derivatives", "integrals", "equations", "multivariable", "matrices"].includes(
-            m.id
-          )
+          ![
+            "derivatives",
+            "integrals",
+            "equations",
+            "multivariable",
+            "matrices",
+            "vectors",
+            "analytic_geometry_3d",
+            "coordinates",
+            "vector_calculus",
+          ].includes(m.id)
       ),
     [modules]
   );
@@ -405,7 +423,9 @@ export function App() {
           </div>
           <div>
             <h1>Calculadora Súper Inteligente</h1>
-            <p>12 módulos exactos (SymPy + Lark + NumPy + Plotly) 100 % en tu navegador</p>
+            <p>
+              {modules.length + 1} módulos exactos (SymPy + Lark + NumPy + Plotly) 100 % en tu navegador
+            </p>
           </div>
         </div>
         <div className="topbar-right">
@@ -467,6 +487,24 @@ export function App() {
                 Graficadora 2D/3D
               </button>
             </li>
+          </ul>
+
+          <p className="sidebar-heading" style={{ marginTop: "0.75rem" }}>
+            Cálculo Vectorial
+          </p>
+          <ul className="module-list">
+            {vectorialModules.map((mod) => (
+              <li key={mod.id}>
+                <button
+                  type="button"
+                  className="module-btn"
+                  aria-current={mod.id === activeId ? "page" : undefined}
+                  onClick={() => selectModule(mod.id)}
+                >
+                  {mod.navigation}
+                </button>
+              </li>
+            ))}
           </ul>
 
           <p className="sidebar-heading" style={{ marginTop: "0.75rem" }}>
