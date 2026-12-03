@@ -27,8 +27,8 @@ describe("MatrixWorkspace helpers and catalog completeness", () => {
     expect(parseMatrixCanonical("Sin solución")).toBeNull();
   });
 
-  it("includes all 11 backend math modules and all 26 matrix operations upfront", () => {
-    expect(INITIAL_MODULES).toHaveLength(11);
+  it("includes all 14 backend math modules and all 26 matrix operations upfront", () => {
+    expect(INITIAL_MODULES).toHaveLength(14);
     const matrices = INITIAL_MODULES.find((m) => m.id === "matrices");
     expect(matrices?.operations).toHaveLength(26);
   });

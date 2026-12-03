@@ -44,6 +44,12 @@ class SolveExpressionUseCase:
                 normalized_expr = ast.source
             elif isinstance(module, StructuredModule):
                 ast = self.parser.parse(expression, structured=True)
+            elif getattr(module, "parse_mode", None) == "structured":
+                op_param = parameters.get("operation")
+                op_name = op_param if isinstance(op_param, str) else None
+                checker = getattr(module, "needs_structured_parse", None)
+                use_structured = checker(op_name) if callable(checker) else True
+                ast = self.parser.parse(expression, structured=use_structured)
             else:
                 ast = self.parser.parse(expression)
 
