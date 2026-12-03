@@ -1,0 +1,136 @@
+import { useMemo, useState } from "react";
+import { MathTex } from "./MathTex";
+
+export interface HistoryRecord {
+  id: string;
+  timestamp: string;
+  moduleId: string;
+  moduleTitle: string;
+  operationId: string;
+  expression: string;
+  resultLatex: string;
+  resultText: string;
+  parameters: Record<string, unknown>;
+}
+
+const STORAGE_KEY = "calculadoras_web_history_v1";
+const MAX_HISTORY = 60;
+
+export function loadHistory(): HistoryRecord[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as HistoryRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHistory(records: HistoryRecord[]): void {
+  try {
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(records.slice(0, MAX_HISTORY))
+    );
+  } catch {
+    // Quota excedida o modo privado estricto
+  }
+}
+
+interface HistoryDrawerProps {
+  records: HistoryRecord[];
+  onSelect: (record: HistoryRecord) => void;
+  onDelete: (id: string) => void;
+  onClear: () => void;
+  onClose: () => void;
+}
+
+export function HistoryDrawer({
+  records,
+  onSelect,
+  onDelete,
+  onClear,
+  onClose,
+}: HistoryDrawerProps) {
+  const [query, setQuery] = useState("");
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return records;
+    return records.filter(
+      (item) =>
+        item.expression.toLowerCase().includes(q) ||
+        item.moduleTitle.toLowerCase().includes(q) ||
+        item.resultText.toLowerCase().includes(q)
+    );
+  }, [records, query]);
+
+  return (
+    <div className="drawer-backdrop" role="dialog" aria-modal="true" aria-label="Historial de cálculos">
+      <div className="drawer-panel">
+        <div className="drawer-header">
+          <h3>Historial local ({records.length})</h3>
+          <div className="drawer-header-actions">
+            {records.length > 0 && (
+              <button type="button" className="btn btn-sm btn-danger" onClick={onClear}>
+                Vaciar
+              </button>
+            )}
+            <button type="button" className="btn btn-sm" onClick={onClose}>
+              Cerrar
+            </button>
+          </div>
+        </div>
+
+        <input
+          className="expression-input"
+          placeholder="Buscar por módulo, expresión o resultado..."
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+
+        {filtered.length === 0 ? (
+          <p className="preview-muted">
+            {records.length === 0
+              ? "Todavía no hay cálculos guardados en este navegador."
+              : "No hay coincidencias para tu búsqueda."}
+          </p>
+        ) : (
+          <ul className="history-list">
+            {filtered.map((item) => (
+              <li key={item.id} className="history-item">
+                <div className="history-meta">
+                  <span className="step-badge">{item.moduleTitle}</span>
+                  <span className="history-time">{item.timestamp}</span>
+                </div>
+                <code className="history-expr">{item.expression}</code>
+                {item.resultLatex && (
+                  <div className="history-latex">
+                    <MathTex latex={item.resultLatex} />
+                  </div>
+                )}
+                <div className="history-actions">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => onSelect(item)}
+                  >
+                    Cargar
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => onDelete(item.id)}
+                  >
+                    Eliminar
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
