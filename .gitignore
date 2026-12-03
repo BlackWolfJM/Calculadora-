@@ -8,11 +8,14 @@ __pycache__/
 .coverage
 htmlcov/
 
-# Artefactos de compilación y empaquetado (.exe local / PyInstaller)
+# Artefactos de compilación y empaquetado (.exe local / PyInstaller / Web)
 build/
 dist/
 .build-test*/
 tmp*/
+web/node_modules/
+web/dist/
+web/public/math-core.zip
 
 # Bases de datos locales e historial de ejecución
 *.db
@@ -23,7 +26,9 @@ tmp*/
 .agent/
 .agents/
 .ai/
+.codex/
 AGENTS.md
+CLAUDE.md
 GEMINI.md
 FLUJO_DE_TRABAJO.md
 skills-lock.json
@@ -31,4 +36,6 @@ plantilla-multiagente/
 replica/
 scratch_log.py
 ANALISIS_DEL_PROYECTO.md
+AUDITORIA_*.md
 [0-2][0-9]-*.md
+*.md

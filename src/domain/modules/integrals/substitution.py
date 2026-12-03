@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 import sympy as sp
 
+from src.domain.modules.integrals.definite import interval_is_continuous
 from src.domain.steps import EducationalStep
 
 
@@ -750,6 +751,8 @@ def _try_direct_or_constant_substitution(
         new_bounds: tuple[sp.Expr, sp.Expr] | None = None
         definite_value: sp.Expr | None = None
         if bounds is not None:
+            if not interval_is_continuous(expr, var, bounds[0], bounds[1]):
+                continue
             low_u = sp.simplify(g.subs(var, bounds[0]))
             up_u = sp.simplify(g.subs(var, bounds[1]))
             new_bounds = (low_u, up_u)
@@ -857,6 +860,8 @@ def _try_inverse_affine_substitution(
         new_bounds: tuple[sp.Expr, sp.Expr] | None = None
         definite_value: sp.Expr | None = None
         if bounds is not None:
+            if not interval_is_continuous(expr, var, bounds[0], bounds[1]):
+                continue
             low_u = sp.simplify(g.subs(var, bounds[0]))
             up_u = sp.simplify(g.subs(var, bounds[1]))
             new_bounds = (low_u, up_u)

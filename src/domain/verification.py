@@ -1,6 +1,34 @@
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, replace
+from enum import Enum
+from typing import Any
+
 import sympy
 
+from src.domain.modules.integrals.definite import (
+    evaluate_definite_integral,
+    parse_safe_real_bound,
+)
 from src.domain.responses import ResolutionStatus, SolutionResponse
+
+
+class VerificationStatus(Enum):
+    """Resultado estructurado de verificación matemática (M07)."""
+
+    VERIFIED = "verified"
+    DISPROVED = "disproved"
+    INCONCLUSIVE = "inconclusive"
+    CONDITIONAL = "conditional"
+
+
+@dataclass(frozen=True)
+class VerificationReport:
+    status: VerificationStatus
+    message: str
+    method: str
+    conditions: tuple[str, ...] = ()
 
 
 class MathVerifier:
@@ -9,16 +37,230 @@ class MathVerifier:
     que los resultados reportados o los pasos educativos son consistentes.
     """
 
-    def __init__(self, adapter=None):
+    def __init__(self, adapter: Any = None) -> None:
         self.adapter = adapter
 
-    def verify_ast(self, response, ast, parameters, operation):
+    def verify_ast(
+        self,
+        response: SolutionResponse,
+        ast: Any,
+        parameters: dict[str, Any],
+        operation: str,
+    ) -> SolutionResponse:
         if not response.calculation or operation not in {"derivatives", "integrals"}:
             return response
         if self.adapter is None:
             raise RuntimeError("Verification backend was not configured")
         return self.attach_verification(
             response, self.adapter.ast_to_sympy(ast), parameters, operation
+        )
+
+    def evaluate_derivative(
+        self,
+        original_expr: sympy.Expr,
+        var: sympy.Symbol,
+        calculated_result: str,
+        order: int = 1,
+    ) -> VerificationReport:
+        try:
+            expected = sympy.diff(original_expr, var, order)
+            symbols = {s.name: s for s in original_expr.free_symbols}
+            symbols[var.name] = var
+            actual = sympy.sympify(calculated_result, locals=symbols)
+            diff = sympy.simplify(expected - actual)
+            if diff == 0:
+                return VerificationReport(
+                    status=VerificationStatus.VERIFIED,
+                    message="Verificado matemáticamente con éxito.",
+                    method="symbolic_diff",
+                )
+            if diff.is_number and diff != 0:
+                return VerificationReport(
+                    status=VerificationStatus.DISPROVED,
+                    message=(
+                        "No se pudo verificar la equivalencia matemática del resultado."
+                    ),
+                    method="symbolic_diff",
+                )
+            # Contraste numérico puntual para distinguir error real de inconcluso
+            if not diff.free_symbols - {var}:
+                for sample in (0.37, 1.13, -0.71):
+                    try:
+                        val = complex(diff.subs(var, sample).evalf(20))
+                        if math.isfinite(val.real) and abs(val) > 1e-6:
+                            return VerificationReport(
+                                status=VerificationStatus.DISPROVED,
+                                message=(
+                                    "No se pudo verificar la equivalencia "
+                                    "matemática del resultado."
+                                ),
+                                method="numeric_counterexample",
+                            )
+                    except Exception:
+                        continue
+            return VerificationReport(
+                status=VerificationStatus.INCONCLUSIVE,
+                message=(
+                    "Verificación inconclusa: no se pudo confirmar "
+                    "simbólicamente la equivalencia."
+                ),
+                method="symbolic_diff",
+            )
+        except Exception:
+            return VerificationReport(
+                status=VerificationStatus.INCONCLUSIVE,
+                message=(
+                    "Verificación inconclusa: ocurrió un problema al "
+                    "contrastar el resultado."
+                ),
+                method="symbolic_diff",
+            )
+
+    def evaluate_integral(
+        self,
+        integrand: sympy.Expr,
+        var: sympy.Symbol,
+        calculated_antiderivative: str,
+    ) -> VerificationReport:
+        try:
+            text = calculated_antiderivative
+            if text.endswith(" + C"):
+                text = text[:-4]
+            symbols = {s.name: s for s in integrand.free_symbols}
+            symbols[var.name] = var
+            antiderivative = sympy.sympify(text, locals=symbols)
+            cleaned = antiderivative.replace(
+                lambda n: n.func == sympy.Abs, lambda n: n.args[0]
+            )
+            derived = sympy.diff(cleaned, var)
+            diff = sympy.simplify(integrand - derived)
+            if diff == 0:
+                return VerificationReport(
+                    status=VerificationStatus.VERIFIED,
+                    message="Verificado matemáticamente con éxito.",
+                    method="derivative_check",
+                )
+            if not diff.free_symbols - {var}:
+                for sample in (0.37, 1.13, 2.29):
+                    try:
+                        val = complex(diff.subs(var, sample).evalf(20))
+                        if math.isfinite(val.real) and abs(val) > 1e-6:
+                            return VerificationReport(
+                                status=VerificationStatus.DISPROVED,
+                                message=(
+                                    "No se pudo verificar la equivalencia "
+                                    "matemática del resultado."
+                                ),
+                                method="numeric_counterexample",
+                            )
+                    except Exception:
+                        continue
+            return VerificationReport(
+                status=VerificationStatus.INCONCLUSIVE,
+                message=(
+                    "Verificación inconclusa: no se pudo confirmar "
+                    "simbólicamente la derivada de la antiderivada."
+                ),
+                method="derivative_check",
+            )
+        except Exception:
+            return VerificationReport(
+                status=VerificationStatus.INCONCLUSIVE,
+                message=(
+                    "Verificación inconclusa: ocurrió un problema al "
+                    "verificar la integral."
+                ),
+                method="derivative_check",
+            )
+
+    def evaluate_definite_integral(
+        self,
+        integrand: sympy.Expr,
+        var: sympy.Symbol,
+        lower: sympy.Expr,
+        upper: sympy.Expr,
+        calculated_result: str,
+    ) -> VerificationReport:
+        """Verifica una integral definida contrastando su valor (nunca derivando)."""
+        if "+ C" in calculated_result or "+C" in calculated_result:
+            return VerificationReport(
+                status=VerificationStatus.DISPROVED,
+                message=(
+                    "Una integral definida no debe incluir constante "
+                    "de integración + C."
+                ),
+                method="definite_contract",
+            )
+        try:
+            actual = sympy.sympify(calculated_result)
+        except Exception:
+            return VerificationReport(
+                status=VerificationStatus.DISPROVED,
+                message="No se pudo interpretar el valor de la integral definida.",
+                method="definite_contract",
+            )
+
+        if var in actual.free_symbols:
+            return VerificationReport(
+                status=VerificationStatus.DISPROVED,
+                message=(
+                    "El resultado de una integral definida no puede depender de la "
+                    "variable de integración."
+                ),
+                method="definite_contract",
+            )
+
+        expected = evaluate_definite_integral(integrand, var, lower, upper)
+        if expected.status == "divergent":
+            return VerificationReport(
+                status=VerificationStatus.DISPROVED,
+                message="La integral definida diverge en el intervalo indicado.",
+                method="definite_singularity_check",
+            )
+        if expected.status == "unevaluated" or expected.value is None:
+            return VerificationReport(
+                status=VerificationStatus.INCONCLUSIVE,
+                message=(
+                    "Verificación inconclusa: no se dispone de valor simbólico "
+                    "cerrado para contrastar la integral definida."
+                ),
+                method="definite_reference",
+            )
+
+        diff = sympy.simplify(expected.value - actual)
+        if diff == 0:
+            return VerificationReport(
+                status=VerificationStatus.VERIFIED,
+                message="Verificado matemáticamente con éxito.",
+                method="definite_exact_check",
+            )
+        try:
+            num_diff = complex(diff.evalf(25))
+            if math.isfinite(num_diff.real) and abs(num_diff) < 1e-10:
+                return VerificationReport(
+                    status=VerificationStatus.VERIFIED,
+                    message="Verificado matemáticamente con éxito.",
+                    method="definite_numeric_check",
+                )
+            if math.isfinite(num_diff.real) and abs(num_diff) >= 1e-6:
+                return VerificationReport(
+                    status=VerificationStatus.DISPROVED,
+                    message=(
+                        "El valor calculado no coincide con la integral definida "
+                        "en el intervalo indicado."
+                    ),
+                    method="definite_numeric_check",
+                )
+        except Exception:
+            pass
+
+        return VerificationReport(
+            status=VerificationStatus.INCONCLUSIVE,
+            message=(
+                "Verificación inconclusa: no se pudo confirmar simbólicamente "
+                "la igualdad de la integral definida."
+            ),
+            method="definite_exact_check",
         )
 
     def verify_derivative(
@@ -28,89 +270,91 @@ class MathVerifier:
         calculated_result: str,
         order: int = 1,
     ) -> bool:
-        """
-        Verifica que el resultado de una derivada coincida con el cálculo directo.
-        """
-        try:
-            expected = sympy.diff(original_expr, var, order)
-            symbols = {s.name: s for s in original_expr.free_symbols}
-            symbols[var.name] = var
-            actual = sympy.sympify(calculated_result, locals=symbols)
-            # Verificamos si la diferencia simplificada es cero
-            return sympy.simplify(expected - actual) == 0
-        except Exception:
-            return False
+        report = self.evaluate_derivative(original_expr, var, calculated_result, order)
+        return report.status == VerificationStatus.VERIFIED
 
     def verify_integral(
-        self, integrand: sympy.Expr, var: sympy.Symbol, calculated_antiderivative: str
+        self,
+        integrand: sympy.Expr,
+        var: sympy.Symbol,
+        calculated_antiderivative: str,
     ) -> bool:
-        """
-        Verifica una integral derivando la antiderivada devuelta y
-        comparándola con el integrando.
-        """
-        try:
-            # Quitamos el + C si existe
-            if calculated_antiderivative.endswith(" + C"):
-                calculated_antiderivative = calculated_antiderivative[:-4]
-            symbols = {s.name: s for s in integrand.free_symbols}
-            symbols[var.name] = var
-            antiderivative = sympy.sympify(calculated_antiderivative, locals=symbols)
-            # Derivamos la respuesta
-            derived = sympy.diff(antiderivative, var)
-            # Comparamos con el integrando original
-            return sympy.simplify(integrand - derived) == 0
-        except Exception:
-            return False
+        report = self.evaluate_integral(integrand, var, calculated_antiderivative)
+        return report.status == VerificationStatus.VERIFIED
+
+    def verify_definite_integral(
+        self,
+        integrand: sympy.Expr,
+        var: sympy.Symbol,
+        lower: sympy.Expr,
+        upper: sympy.Expr,
+        calculated_result: str,
+    ) -> bool:
+        report = self.evaluate_definite_integral(
+            integrand, var, lower, upper, calculated_result
+        )
+        return report.status == VerificationStatus.VERIFIED
 
     def attach_verification(
         self,
         response: SolutionResponse,
         original_expr: sympy.Expr,
-        parameters: dict,
+        parameters: dict[str, Any],
         operation: str,
     ) -> SolutionResponse:
-        """
-        Toma una respuesta existente y le adjunta el resultado de la
-        verificación matemática.
-        """
         if not response.calculation or not response.calculation.primary_result:
             return response
         if response.status == ResolutionStatus.UNEVALUATED:
             return response
 
         calculated_str = response.calculation.primary_result.value.canonical_text
-        var_name = parameters.get("variable", "x")
+        var_name = str(parameters.get("variable", "x"))
         var = sympy.Symbol(var_name, real=True)
 
-        is_verified = False
+        report: VerificationReport
         if operation == "derivatives":
-            order = parameters.get("order", 1)
-            is_verified = self.verify_derivative(
-                original_expr, var, calculated_str, order
-            )
+            order = int(parameters.get("order", 1))
+            report = self.evaluate_derivative(original_expr, var, calculated_str, order)
         elif operation == "integrals":
-            is_verified = self.verify_integral(original_expr, var, calculated_str)
+            has_bounds = (
+                "lower_limit" in parameters
+                and "upper_limit" in parameters
+                and parameters["lower_limit"] is not None
+                and parameters["upper_limit"] is not None
+            )
+            if has_bounds:
+                try:
+                    low = parse_safe_real_bound(parameters["lower_limit"])
+                    high = parse_safe_real_bound(parameters["upper_limit"])
+                    report = self.evaluate_definite_integral(
+                        original_expr, var, low, high, calculated_str
+                    )
+                except ValueError:
+                    report = VerificationReport(
+                        status=VerificationStatus.DISPROVED,
+                        message="Límites de integración inválidos para verificación.",
+                        method="definite_bound_validation",
+                    )
+            else:
+                report = self.evaluate_integral(original_expr, var, calculated_str)
         else:
-            # Temporarily do not verify other operations (like equations)
-            # until verification is implemented
             return response
 
-        # En caso de fallo en la verificación, podríamos cambiar el status
-        # a PARTIAL o advertir.
-        from dataclasses import replace
-
         warnings = list(response.warnings)
-        if is_verified:
-            ver_text = "Verificado matemáticamente con éxito."
-        else:
-            ver_text = "No se pudo verificar la equivalencia matemática del resultado."
-            warnings.append(ver_text)
+        is_ok = report.status in {
+            VerificationStatus.VERIFIED,
+            VerificationStatus.CONDITIONAL,
+        }
+        if not is_ok:
+            warnings.append(report.message)
 
         return replace(
             response,
-            verification=ver_text,
+            verification=report.message,
             warnings=warnings,
-            status=ResolutionStatus.SUCCESS_WITH_WARNINGS
-            if not is_verified and response.status == ResolutionStatus.SUCCESS
-            else response.status,
+            status=(
+                ResolutionStatus.SUCCESS_WITH_WARNINGS
+                if not is_ok and response.status == ResolutionStatus.SUCCESS
+                else response.status
+            ),
         )

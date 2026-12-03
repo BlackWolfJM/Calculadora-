@@ -7,6 +7,7 @@ import sympy as sp
 from sympy.calculus.util import continuous_domain
 
 from src.domain.expressions.ast_nodes import ExpressionNode, ListLiteral
+from src.domain.modules.integrals.definite import evaluate_definite_integral
 from src.domain.responses import (
     CalculationBlock,
     MathPayload,
@@ -57,22 +58,22 @@ def _definite(value):
     f, lower, upper = _items(value, 3)
     f = _scalar(f, {X})
     lower, upper = _real(lower), _real(upper)
-    if lower == upper:
-        _real(f.subs(X, lower))
-    else:
-        interval = sp.Interval(sp.Min(lower, upper), sp.Max(lower, upper))
-        if interval.is_subset(continuous_domain(f, X, sp.S.Reals)) is not True:
-            raise ValueError("Se requiere una función continua entre los límites.")
-    integral = sp.Integral(f, (X, lower, upper))
-    result = integral.doit()
-    if result.has(sp.Integral):
+    evaluation = evaluate_definite_integral(f, X, lower, upper)
+    if evaluation.status == "divergent":
+        raise ValueError(
+            evaluation.reason
+            or "Se requiere una función continua o convergente entre los límites."
+        )
+    if evaluation.status == "unevaluated" or evaluation.value is None:
         raise NotImplementedError
+    integral = sp.Integral(f, (X, lower, upper))
     return WorkedResult(
-        _real(result),
+        _real(evaluation.value),
         "Teorema fundamental del cálculo",
         "Integramos en x y evaluamos la antiderivada en el límite superior "
         "menos su valor en el límite inferior.",
         rf"{sp.latex(integral)} = F({sp.latex(upper)})-F({sp.latex(lower)})",
+        warnings=evaluation.warnings,
     )
 
 

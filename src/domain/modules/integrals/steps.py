@@ -26,6 +26,7 @@ class IntegralStepGenerator:
         expr: sympy.Expr,
         var: sympy.Symbol,
         bounds: tuple[sympy.Expr, sympy.Expr] | None = None,
+        definite_value: sympy.Expr | None = None,
     ) -> StepOutcome:
         try:
             if (
@@ -35,13 +36,15 @@ class IntegralStepGenerator:
             ):
                 sub_analysis = analyze_substitution(expr, var, bounds)
                 if sub_analysis is not None:
-                    if sub_analysis.status == "verified":
+                    if sub_analysis.status == "verified" and (
+                        bounds is None or sub_analysis.definite_value is not None
+                    ):
                         return StepOutcome(
                             status=StepStatus.SUCCESS,
                             coverage=StepCoverage.COMPLETE,
                             steps=list(sub_analysis.steps),
                         )
-                    if sub_analysis.status == "rejected":
+                    if sub_analysis.status == "rejected" and bounds is None:
                         raw_expr = (
                             expr.function if isinstance(expr, sympy.Integral) else expr
                         )
@@ -58,6 +61,56 @@ class IntegralStepGenerator:
 
             result = self.adapter.integrate(expr, var)
             root_step, complete = self._explain(expr, var, "step_0")
+
+            if bounds is not None:
+                lower, upper = bounds
+                if definite_value is None:
+                    return StepOutcome(
+                        status=StepStatus.UNSUPPORTED,
+                        coverage=StepCoverage.PARTIAL,
+                        steps=[root_step],
+                    )
+                integral_ltx = sympy.latex(sympy.Integral(expr, (var, lower, upper)))
+                if result.has(sympy.Integral):
+                    ftc_step = EducationalStep(
+                        step_id="step_ftc",
+                        rule_name="Evaluación de integral definida",
+                        explanation=(
+                            "Se evalúa la integral definida en el intervalo "
+                            f"[{sympy.latex(lower)}, {sympy.latex(upper)}] "
+                            "comprobando su convergencia."
+                        ),
+                        before_latex=integral_ltx,
+                        after_latex=sympy.latex(definite_value),
+                        sub_steps=[],
+                    )
+                    return StepOutcome(
+                        status=StepStatus.SUCCESS,
+                        coverage=StepCoverage.PARTIAL,
+                        steps=[ftc_step],
+                    )
+                ftc_step = EducationalStep(
+                    step_id="step_ftc",
+                    rule_name="Teorema fundamental del cálculo",
+                    explanation=(
+                        "Al tratarse de una integral definida, se evalúa la "
+                        "antiderivada en el límite superior y se resta su valor "
+                        "en el límite inferior (sin añadir constante C)."
+                    ),
+                    before_latex=(
+                        rf"\left[{sympy.latex(result)}\right]"
+                        rf"_{{{sympy.latex(lower)}}}^{{{sympy.latex(upper)}}}"
+                    ),
+                    after_latex=sympy.latex(definite_value),
+                    sub_steps=[],
+                )
+                return StepOutcome(
+                    status=StepStatus.SUCCESS,
+                    coverage=(
+                        StepCoverage.COMPLETE if complete else StepCoverage.PARTIAL
+                    ),
+                    steps=[root_step, ftc_step],
+                )
 
             if result.has(sympy.Integral):
                 return StepOutcome(
