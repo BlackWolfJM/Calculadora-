@@ -3,6 +3,8 @@ import sympy
 from src.domain.math_engine import MathEngine as SympyAdapter
 from src.domain.steps import EducationalStep, StepCoverage, StepOutcome, StepStatus
 
+from .linear_steps import LinearTrace
+
 
 class EquationStepGenerator:
     """Motor educativo para la resolución de ecuaciones."""
@@ -11,9 +13,42 @@ class EquationStepGenerator:
         self.adapter = adapter
 
     def generate_steps(
-        self, expr: sympy.Expr, var: sympy.Symbol, solutions: object
+        self,
+        expr: sympy.Expr,
+        var: sympy.Symbol,
+        solutions: object,
+        *,
+        linear_trace: LinearTrace | None = None,
+        original_sides: tuple[sympy.Expr, sympy.Expr] | None = None,
     ) -> StepOutcome:
         try:
+            if linear_trace is not None:
+                if original_sides is not None:
+                    a0, b0 = original_sides
+                    before = sympy.latex(sympy.Eq(a0, b0, evaluate=False))
+                else:
+                    before = sympy.latex(expr)
+                after = (
+                    linear_trace.conditional_latex
+                    or rf"{sympy.latex(var)}\in {sympy.latex(solutions)}"
+                )
+                root = EducationalStep(
+                    step_id="step_eq_0",
+                    rule_name="Resolución de Ecuación",
+                    explanation=(
+                        "Desarrollo algebraico con operaciones justificadas "
+                        "en ambos miembros."
+                    ),
+                    before_latex=before,
+                    after_latex=after,
+                    sub_steps=list(linear_trace.steps),
+                )
+                return StepOutcome(
+                    status=StepStatus.SUCCESS,
+                    coverage=linear_trace.coverage,
+                    steps=[root],
+                )
+
             # Estado inicial matemático
             if isinstance(expr, sympy.Eq):
                 before = sympy.latex(expr)

@@ -15,6 +15,8 @@ from src.domain.responses import (
     SolutionResponse,
 )
 
+from .linear_ast import original_sides
+from .linear_steps import build_linear_trace
 from .steps import EquationStepGenerator
 
 
@@ -38,16 +40,37 @@ class EquationsModule(MathModule):
             expr = self.adapter.ast_to_sympy(expression)
             var = sympy.Symbol(var_name, real=True)
 
-            # 2. Computar el resultado puramente matemático
+            # 2. Computar el resultado puramente matemático y dominio original
+            original_domain = real_domain(expression, var, self.adapter)
             solution_set = self.adapter.solve_equation(expr, var)
-            solution_set = solution_set.intersect(
-                real_domain(expression, var, self.adapter)
-            )
+            solution_set = solution_set.intersect(original_domain)
 
-            # 3. Generar pasos educativos
-            # Para steps.py deberíamos pasarle el conjunto u otra representación,
-            # pero por compatibilidad si es FiniteSet le pasamos la lista de soluciones.
-            step_outcome = self.step_generator.generate_steps(expr, var, solution_set)
+            # 3. Generar pasos educativos preservando la entrada original
+            sides: tuple[sympy.Expr, sympy.Expr] | None = None
+            linear_trace = None
+            try:
+                original_left, original_right = original_sides(
+                    expression, self.adapter
+                )
+                sides = (original_left, original_right)
+                linear_trace = build_linear_trace(
+                    original_left,
+                    original_right,
+                    var,
+                    original_domain,
+                    solution_set,
+                )
+            except (TypeError, ValueError):
+                sides = None
+                linear_trace = None
+
+            step_outcome = self.step_generator.generate_steps(
+                expr,
+                var,
+                solution_set,
+                linear_trace=linear_trace,
+                original_sides=sides,
+            )
 
             # 4. Formatear la respuesta
             if solution_set == sympy.S.Reals:
@@ -70,18 +93,27 @@ class EquationsModule(MathModule):
                 result_text = str(solution_set)
                 result_latex = sympy.latex(solution_set)
 
+            if linear_trace is not None and linear_trace.conditional_latex is not None:
+                result_text = linear_trace.conditional_text or "Solución condicional"
+                result_latex = linear_trace.conditional_latex
+
             payload = MathPayload(canonical_text=result_text, latex=result_latex)
             item = ResultItem(value=payload, label="Soluciones Exactas")
 
             calc = CalculationBlock(status="success", primary_result=item)
 
+            status = (
+                ResolutionStatus.PARTIAL
+                if linear_trace is not None
+                and linear_trace.conditional_latex is not None
+                else ResolutionStatus.UNEVALUATED
+                if solution_set.has(sympy.ConditionSet)
+                else ResolutionStatus.SUCCESS
+            )
+
             return SolutionResponse(
                 response_id=str(uuid.uuid4()),
-                status=(
-                    ResolutionStatus.UNEVALUATED
-                    if solution_set.has(sympy.ConditionSet)
-                    else ResolutionStatus.SUCCESS
-                ),
+                status=status,
                 calculation=calc,
                 procedure=step_outcome,
             )
