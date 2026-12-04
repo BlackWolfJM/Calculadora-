@@ -70,36 +70,56 @@ export function PlotlyChart({
           view === "3d"
             ? {
                 margin: { l: 10, r: 10, t: 24, b: 10 },
-                paper_bgcolor: "#ffffff",
+                paper_bgcolor: "#0f1e2e",
+                font: { color: "#edf4fb", family: "Space Grotesk, system-ui, sans-serif", size: 12 },
                 scene: {
-                  xaxis: { title: "x", gridcolor: "#dce2dc" },
-                  yaxis: { title: "y", gridcolor: "#dce2dc" },
-                  zaxis: { title: "z", gridcolor: "#dce2dc" },
+                  bgcolor: "#0a1522",
+                  xaxis: {
+                    title: "x",
+                    gridcolor: "#1e3650",
+                    zerolinecolor: "#38bdf8",
+                    color: "#95aec7",
+                  },
+                  yaxis: {
+                    title: "y",
+                    gridcolor: "#1e3650",
+                    zerolinecolor: "#38bdf8",
+                    color: "#95aec7",
+                  },
+                  zaxis: {
+                    title: "z",
+                    gridcolor: "#1e3650",
+                    zerolinecolor: "#f59e0b",
+                    color: "#95aec7",
+                  },
                   aspectmode: "data",
                 },
-                legend: { orientation: "h", y: -0.05 },
+                legend: { orientation: "h", y: -0.05, font: { color: "#edf4fb" } },
               }
             : {
                 margin: { l: 48, r: 20, t: 24, b: 44 },
-                paper_bgcolor: "#ffffff",
-                plot_bgcolor: "#fafaf8",
+                paper_bgcolor: "#0f1e2e",
+                plot_bgcolor: "#0a1522",
+                font: { color: "#edf4fb", family: "Space Grotesk, system-ui, sans-serif", size: 12 },
                 xaxis: {
                   ...(xRange ? { range: xRange } : { autorange: true }),
                   zeroline: true,
-                  zerolinecolor: "#50615a",
-                  zerolinewidth: 1.5,
-                  gridcolor: "#e4e8e2",
+                  zerolinecolor: "#38bdf8",
+                  zerolinewidth: 1.4,
+                  gridcolor: "#1c324a",
+                  color: "#95aec7",
                   title: "x",
                 },
                 yaxis: {
                   ...(yRange ? { range: yRange } : { autorange: true }),
                   zeroline: true,
-                  zerolinecolor: "#50615a",
-                  zerolinewidth: 1.5,
-                  gridcolor: "#e4e8e2",
+                  zerolinecolor: "#38bdf8",
+                  zerolinewidth: 1.4,
+                  gridcolor: "#1c324a",
+                  color: "#95aec7",
                   title: "y",
                 },
-                legend: { orientation: "h", y: -0.15 },
+                legend: { orientation: "h", y: -0.15, font: { color: "#edf4fb" } },
                 hovermode: "closest",
               };
 
@@ -127,10 +147,10 @@ export function PlotlyChart({
                   text: label,
                   showarrow: true,
                   arrowhead: 2,
-                  bgcolor: "#ffffff",
-                  bordercolor: "#216653",
+                  bgcolor: "#101e2e",
+                  bordercolor: "#38bdf8",
                   borderwidth: 1,
-                  font: { color: "#24332f", size: 12 },
+                  font: { color: "#edf4fb", size: 12 },
                 },
               ],
             });
@@ -154,7 +174,7 @@ export function PlotlyChart({
     <div className="plotly-shell" style={{ minHeight: `${height}px` }}>
       {loadingLib && (
         <div className="preview-muted" style={{ padding: "1rem" }}>
-          Cargando motor gráfico interactivo (Plotly)...
+          Cargando motor gráfico interactivo (Plotly)…
         </div>
       )}
       {loadError && <div className="error-box">{loadError}</div>}

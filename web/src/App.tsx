@@ -7,6 +7,7 @@ import {
   type HistoryRecord,
 } from "./components/HistoryDrawer";
 import { MathKeyboard } from "./components/MathKeyboard";
+import { MathSpaceStage } from "./components/MathSpaceStage";
 import { MathTex } from "./components/MathTex";
 import { MatrixWorkspace } from "./components/MatrixWorkspace";
 import { PlotlyChart } from "./components/PlotlyChart";
@@ -27,7 +28,7 @@ export function App() {
 
   const [status, setStatus] = useState<EngineStatus>({
     state: "loading",
-    message: "Iniciando motor matemático en el navegador...",
+    message: "Iniciando motor matemático en el navegador…",
   });
   const [modules, setModules] = useState<CatalogModule[]>(INITIAL_MODULES);
   const [activeId, setActiveId] = useState<string>("derivatives");
@@ -425,15 +426,18 @@ export function App() {
 
   return (
     <div className="app-shell">
+      <a href="#main-workspace" className="skip-link">
+        Ir al área de cálculo
+      </a>
       <header className="topbar">
         <div className="brand">
-          <div className="brand-mark" aria-hidden="true">
+          <div className="brand-mark" aria-hidden="true" translate="no">
             ∑
           </div>
           <div>
             <h1>Calculadora Súper Inteligente</h1>
             <p>
-              {modules.length + 1} módulos exactos (SymPy + Lark + NumPy + Plotly) 100 % en tu navegador
+              {modules.length + 1} módulos simbólicos y vectoriales 3D en tu navegador
             </p>
           </div>
         </div>
@@ -445,7 +449,12 @@ export function App() {
           >
             Historial ({history.length})
           </button>
-          <div className="status-pill" data-state={status.state} role="status">
+          <div
+            className="status-pill"
+            data-state={status.state}
+            role="status"
+            aria-live="polite"
+          >
             <span className="status-dot" aria-hidden="true" />
             <span>{status.message}</span>
           </div>
@@ -535,26 +544,29 @@ export function App() {
           </ul>
         </aside>
 
-        {activeId === GRAPHING_MODULE_ID ? (
-          <GraphingWorkspace
-            client={clientRef.current}
-            engineReady={engineReady}
-            initialExpression={graphSeedExpr}
-            onInitialConsumed={() => setGraphSeedExpr(null)}
-          />
-        ) : activeId === "matrices" && matrixModule ? (
-          <MatrixWorkspace
-            operations={matrixModule.operations}
-            disabled={status.state === "loading"}
-            solving={solving}
-            response={response}
-            onSolve={(req, displayExpr, opId) =>
-              void executeSolve(req, displayExpr, opId, matrixModule.title)
-            }
-            onCancel={handleCancel}
-          />
-        ) : (
-          <main className="main-panel">
+        <div id="main-workspace" className="main-column">
+          <MathSpaceStage activeModuleId={activeId} />
+
+          {activeId === GRAPHING_MODULE_ID ? (
+            <GraphingWorkspace
+              client={clientRef.current}
+              engineReady={engineReady}
+              initialExpression={graphSeedExpr}
+              onInitialConsumed={() => setGraphSeedExpr(null)}
+            />
+          ) : activeId === "matrices" && matrixModule ? (
+            <MatrixWorkspace
+              operations={matrixModule.operations}
+              disabled={status.state === "loading"}
+              solving={solving}
+              response={response}
+              onSolve={(req, displayExpr, opId) =>
+                void executeSolve(req, displayExpr, opId, matrixModule.title)
+              }
+              onCancel={handleCancel}
+            />
+          ) : (
+            <main className="main-panel">
             <form className="card" onSubmit={handleSolveForm}>
               <div className="card-title-row">
                 <h2>{activeModule?.title}</h2>
@@ -713,7 +725,7 @@ export function App() {
                   className="btn btn-primary"
                   disabled={solving || status.state === "loading" || !expression.trim()}
                 >
-                  {solving ? "Calculando..." : "Resolver"}
+                  {solving ? "Calculando…" : "Resolver"}
                 </button>
                 {solving && (
                   <button
@@ -835,6 +847,7 @@ export function App() {
             )}
           </main>
         )}
+        </div>
       </div>
 
       {showHistory && (

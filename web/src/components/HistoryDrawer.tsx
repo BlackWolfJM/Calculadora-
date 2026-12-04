@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MathTex } from "./MathTex";
 
 export interface HistoryRecord {
@@ -54,6 +54,19 @@ export function HistoryDrawer({
   onClose,
 }: HistoryDrawerProps) {
   const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setOpen(true));
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [onClose]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -67,7 +80,16 @@ export function HistoryDrawer({
   }, [records, query]);
 
   return (
-    <div className="drawer-backdrop" role="dialog" aria-modal="true" aria-label="Historial de cálculos">
+    <div
+      className="drawer-backdrop"
+      data-open={open}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Historial de cálculos"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="drawer-panel">
         <div className="drawer-header">
           <h3>Historial local ({records.length})</h3>
@@ -83,9 +105,17 @@ export function HistoryDrawer({
           </div>
         </div>
 
+        <label htmlFor="history-search" className="sr-only">
+          Buscar en el historial
+        </label>
         <input
+          id="history-search"
+          name="history-search"
+          type="search"
+          autoComplete="off"
+          spellCheck={false}
           className="expression-input"
-          placeholder="Buscar por módulo, expresión o resultado..."
+          placeholder="Buscar por módulo, expresión o resultado…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
