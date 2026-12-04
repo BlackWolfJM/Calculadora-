@@ -6,6 +6,7 @@ import type {
 } from "../engine/types";
 import { MathTex } from "./MathTex";
 import { StepTree } from "./StepTree";
+import { IconCheck } from "./Icons";
 
 export type MatrixGridData = string[][];
 
@@ -458,7 +459,7 @@ export function MatrixWorkspace({
             disabled={disabled || solving}
             onClick={() => runOperation(operationId)}
           >
-            {solving ? "Calculando..." : `Calcular: ${selectedOp?.name ?? "Operación"}`}
+            {solving ? "Calculando…" : `Calcular: ${selectedOp?.name ?? "Operación"}`}
           </button>
           {solving && (
             <button type="button" className="btn btn-danger" onClick={onCancel}>
@@ -490,7 +491,9 @@ export function MatrixWorkspace({
             <h2>{response.calculation.primary_result.label}</h2>
             <div className="actions-row" style={{ marginTop: 0 }}>
               {response.verification && (
-                <span className="verification-badge">✓ {response.verification}</span>
+                <span className="verification-badge">
+                  <IconCheck size={13} /> {response.verification}
+                </span>
               )}
               {primaryCanCopy && (
                 <>

@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { IconPause, IconPlay, IconReset } from "./Icons";
 import type { SceneSelectionInfo } from "./MathSpace3D";
 import { MathSpacePoster, type MathSceneMode } from "./MathSpacePoster";
 
@@ -30,11 +31,7 @@ function detectWebGLSupport(): boolean {
 }
 
 function moduleToSceneMode(moduleId: string): MathSceneMode {
-  if (
-    moduleId === "vector_functions" ||
-    moduleId === "derivatives" ||
-    moduleId === "ode"
-  ) {
+  if (moduleId === "vector_functions") {
     return "frenet";
   }
   if (
@@ -86,7 +83,6 @@ const SCENE_TABS: Array<{ id: MathSceneMode; label: string }> = [
 
 export function MathSpaceStage({ activeModuleId }: MathSpaceStageProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const [collapsed, setCollapsed] = useState(false);
   const [manualMode, setManualMode] = useState<MathSceneMode | null>(null);
   const [playing, setPlaying] = useState(true);
   const [visible, setVisible] = useState(true);
@@ -128,125 +124,116 @@ export function MathSpaceStage({ activeModuleId }: MathSpaceStageProps) {
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [collapsed]);
+  }, []);
 
   return (
     <section
       ref={stageRef}
-      className={`space3d-shell ${collapsed ? "is-collapsed" : ""}`}
+      className="space3d-shell"
       aria-label="Laboratorio espacial 3D interactivo"
     >
       <div className="space3d-header">
         <div className="space3d-title-group">
-          <h2 className="space3d-title">Laboratorio espacial 3D</h2>
+          <h2 className="space3d-title">Laboratorio 3D</h2>
           <p className="space3d-hint">
-            Arrastra para orbitar, haz clic sobre el objeto para inspeccionar
+            Orbita con arrastre · haz clic en el modelo para inspeccionar
           </p>
         </div>
 
-        <div className="space3d-controls" role="toolbar" aria-label="Controles de escena 3D">
-          {!collapsed && (
-            <>
-              <div className="space3d-mode-group" role="group" aria-label="Modelo geométrico 3D">
-                {SCENE_TABS.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    className="btn btn-xs space3d-tab"
-                    aria-pressed={mode === tab.id}
-                    onClick={() => {
-                      setManualMode(tab.id);
-                      setSelection(null);
-                    }}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-              {mode === "surface" && (
-                <button
-                  type="button"
-                  className="btn btn-xs"
-                  onClick={() => setNormalSign((s) => (s === 1 ? -1 : 1))}
-                >
-                  Normal {normalSign === 1 ? "+n̂" : "−n̂"}
-                </button>
-              )}
-              {webglReady && !reducedMotion && (
-                <button
-                  type="button"
-                  className="btn btn-xs"
-                  aria-pressed={!playing}
-                  onClick={() => setPlaying((p) => !p)}
-                >
-                  {playing ? "Pausar 3D" : "Reanudar 3D"}
-                </button>
-              )}
-              {webglReady && (
-                <button
-                  type="button"
-                  className="btn btn-xs"
-                  onClick={() => setResetToken((v) => v + 1)}
-                >
-                  Reiniciar cámara
-                </button>
-              )}
-            </>
+        <div className="space3d-icon-actions" role="toolbar" aria-label="Controles de cámara">
+          {mode === "surface" && (
+            <button
+              type="button"
+              className="btn btn-xs"
+              onClick={() => setNormalSign((s) => (s === 1 ? -1 : 1))}
+            >
+              Normal {normalSign === 1 ? "+n̂" : "−n̂"}
+            </button>
           )}
-          <button
-            type="button"
-            className="btn btn-xs"
-            aria-expanded={!collapsed}
-            onClick={() => setCollapsed((c) => !c)}
-          >
-            {collapsed ? "Mostrar visor 3D" : "Ocultar 3D"}
-          </button>
+          {webglReady && !reducedMotion && (
+            <button
+              type="button"
+              className="btn-icon"
+              aria-label={playing ? "Pausar animación 3D" : "Reanudar animación 3D"}
+              title={playing ? "Pausar" : "Reanudar"}
+              aria-pressed={!playing}
+              onClick={() => setPlaying((p) => !p)}
+            >
+              {playing ? <IconPause size={15} /> : <IconPlay size={15} />}
+            </button>
+          )}
+          {webglReady && (
+            <button
+              type="button"
+              className="btn-icon"
+              aria-label="Reiniciar cámara 3D"
+              title="Reiniciar cámara"
+              onClick={() => setResetToken((v) => v + 1)}
+            >
+              <IconReset size={15} />
+            </button>
+          )}
         </div>
       </div>
 
-      {!collapsed && (
-        <div className="space3d-viewport">
-          {webglReady ? (
-            <WebGLErrorBoundary
+      <div className="space3d-mode-bar" role="group" aria-label="Modelo geométrico 3D">
+        {SCENE_TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className="pill-tab"
+            aria-pressed={mode === tab.id}
+            onClick={() => {
+              setManualMode(tab.id);
+              setSelection(null);
+            }}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="space3d-viewport">
+        {webglReady ? (
+          <WebGLErrorBoundary
+            fallback={
+              <MathSpacePoster
+                mode={mode}
+                reason="WebGL no disponible; se muestra lámina de respaldo."
+              />
+            }
+          >
+            <Suspense
               fallback={
-                <MathSpacePoster
-                  mode={mode}
-                  reason="WebGL no respondió; se muestra la lámina vectorial estática."
-                />
+                <MathSpacePoster mode={mode} reason="Preparando escena 3D…" />
               }
             >
-              <Suspense
-                fallback={
-                  <MathSpacePoster mode={mode} reason="Preparando escena WebGL…" />
-                }
-              >
-                <LazyMathSpace3D
-                  mode={mode}
-                  playing={playing}
-                  reducedMotion={reducedMotion}
-                  visible={visible}
-                  resetToken={resetToken}
-                  normalSign={normalSign}
-                  onToggleNormalSign={() => setNormalSign((s) => (s === 1 ? -1 : 1))}
-                  onSelectInfo={setSelection}
-                />
-              </Suspense>
-            </WebGLErrorBoundary>
-          ) : (
-            <MathSpacePoster
-              mode={mode}
-              reason="Modo sin WebGL detectado — vista vectorial de respaldo."
-            />
-          )}
+              <LazyMathSpace3D
+                mode={mode}
+                playing={playing}
+                reducedMotion={reducedMotion}
+                visible={visible}
+                resetToken={resetToken}
+                normalSign={normalSign}
+                onToggleNormalSign={() => setNormalSign((s) => (s === 1 ? -1 : 1))}
+                onSelectInfo={setSelection}
+              />
+            </Suspense>
+          </WebGLErrorBoundary>
+        ) : (
+          <MathSpacePoster
+            mode={mode}
+            reason="Modo sin WebGL — vista vectorial de respaldo."
+          />
+        )}
 
-          {selection && (
-            <div className="space3d-inspector" role="status" aria-live="polite">
-              <strong>{selection.title}</strong>
-              <span>{selection.detail}</span>
-            </div>
-          )}
-        </div>
-      )}
+        {selection && (
+          <div className="space3d-inspector" role="status" aria-live="polite">
+            <strong>{selection.title}</strong>
+            <span>{selection.detail}</span>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

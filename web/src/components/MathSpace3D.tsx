@@ -31,9 +31,9 @@ function CoordinateRig() {
       0, 0, -2.4, 0, 0, 2.4,
     ]);
     const colors = new Float32Array([
-      0.22, 0.74, 0.97, 0.22, 0.74, 0.97,
-      0.2, 0.83, 0.6, 0.2, 0.83, 0.6,
-      0.96, 0.62, 0.04, 0.96, 0.62, 0.04,
+      0.435, 0.702, 0.659, 0.435, 0.702, 0.659,
+      0.851, 0.91, 0.78, 0.851, 0.91, 0.78,
+      0.494, 0.608, 0.71, 0.494, 0.608, 0.71,
     ]);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(pts, 3));
@@ -49,9 +49,9 @@ function CoordinateRig() {
 
   return (
     <group>
-      <gridHelper args={[5.2, 12, "#244361", "#16293d"]} position={[0, -1.35, 0]} />
+      <gridHelper args={[5.2, 12, "#35383D", "#232528"]} position={[0, -1.35, 0]} />
       <lineSegments geometry={axesGeo}>
-        <lineBasicMaterial vertexColors transparent opacity={0.55} />
+        <lineBasicMaterial vertexColors transparent opacity={0.5} />
       </lineSegments>
     </group>
   );
@@ -77,9 +77,9 @@ function SaddleSurface({
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
-    const cLow = new THREE.Color("#0ea5e9");
-    const cMid = new THREE.Color("#1e3a5f");
-    const cHigh = new THREE.Color("#f59e0b");
+    const cLow = new THREE.Color("#52748F");
+    const cMid = new THREE.Color("#2D343B");
+    const cHigh = new THREE.Color("#D9E8C7");
     const tmp = new THREE.Color();
 
     for (let i = 0; i < pos.count; i += 1) {
@@ -137,7 +137,7 @@ function SaddleSurface({
         />
       </mesh>
       <lineSegments geometry={wireGeometry}>
-        <lineBasicMaterial color="#7dd3fc" transparent opacity={0.18} />
+        <lineBasicMaterial color="#D9E8C7" transparent opacity={0.14} />
       </lineSegments>
       <mesh
         ref={pulseRef}
@@ -156,12 +156,12 @@ function SaddleSurface({
           document.body.style.cursor = "auto";
         }}
       >
-        <sphereGeometry args={[0.13, 20, 20]} />
+        <sphereGeometry args={[0.12, 20, 20]} />
         <meshStandardMaterial
-          color="#f59e0b"
-          emissive="#f59e0b"
-          emissiveIntensity={0.65}
-          roughness={0.2}
+          color="#D9E8C7"
+          emissive="#D9E8C7"
+          emissiveIntensity={0.38}
+          roughness={0.26}
         />
       </mesh>
     </group>
@@ -264,11 +264,11 @@ function FrenetHelix({
     <group>
       <mesh geometry={tubeGeometry}>
         <meshStandardMaterial
-          color="#38bdf8"
-          emissive="#0284c7"
-          emissiveIntensity={0.28}
-          roughness={0.28}
-          metalness={0.35}
+          color="#7E9BB5"
+          emissive="#476178"
+          emissiveIntensity={0.16}
+          roughness={0.34}
+          metalness={0.22}
         />
       </mesh>
       <group ref={triadGroupRef}>
@@ -287,49 +287,49 @@ function FrenetHelix({
             document.body.style.cursor = "auto";
           }}
         >
-          <sphereGeometry args={[0.1, 18, 18]} />
-          <meshStandardMaterial color="#f8fafc" emissive="#38bdf8" emissiveIntensity={0.5} />
+          <sphereGeometry args={[0.095, 18, 18]} />
+          <meshStandardMaterial color="#F3F2EE" emissive="#D9E8C7" emissiveIntensity={0.25} />
         </mesh>
-        {/* Vector Tangente T (ámbar) */}
+        {/* Vector Tangente T (salvia #D9E8C7) */}
         <group ref={tArrowRef}>
           <mesh position={[0, 0.42, 0]}>
-            <cylinderGeometry args={[0.025, 0.025, 0.84, 10]} />
-            <meshStandardMaterial color="#f59e0b" emissive="#f59e0b" emissiveIntensity={0.35} />
+            <cylinderGeometry args={[0.024, 0.024, 0.84, 10]} />
+            <meshStandardMaterial color="#D9E8C7" emissive="#D9E8C7" emissiveIntensity={0.22} />
           </mesh>
           <mesh position={[0, 0.9, 0]}>
-            <coneGeometry args={[0.07, 0.18, 12]} />
-            <meshStandardMaterial color="#f59e0b" emissive="#f59e0b" emissiveIntensity={0.35} />
+            <coneGeometry args={[0.068, 0.18, 12]} />
+            <meshStandardMaterial color="#D9E8C7" emissive="#D9E8C7" emissiveIntensity={0.22} />
           </mesh>
         </group>
-        {/* Vector Normal N (cian) */}
+        {/* Vector Normal N (turquesa apagado #6FB3A8) */}
         <group ref={nArrowRef}>
           <mesh position={[0, 0.36, 0]}>
-            <cylinderGeometry args={[0.023, 0.023, 0.72, 10]} />
-            <meshStandardMaterial color="#38bdf8" emissive="#38bdf8" emissiveIntensity={0.35} />
+            <cylinderGeometry args={[0.022, 0.022, 0.72, 10]} />
+            <meshStandardMaterial color="#6FB3A8" emissive="#6FB3A8" emissiveIntensity={0.22} />
           </mesh>
           <mesh position={[0, 0.78, 0]}>
-            <coneGeometry args={[0.065, 0.16, 12]} />
-            <meshStandardMaterial color="#38bdf8" emissive="#38bdf8" emissiveIntensity={0.35} />
+            <coneGeometry args={[0.064, 0.16, 12]} />
+            <meshStandardMaterial color="#6FB3A8" emissive="#6FB3A8" emissiveIntensity={0.22} />
           </mesh>
         </group>
-        {/* Vector Binormal B (esmeralda) */}
+        {/* Vector Binormal B (azul grisáceo #7E9BB5) */}
         <group ref={bArrowRef}>
           <mesh position={[0, 0.34, 0]}>
-            <cylinderGeometry args={[0.022, 0.022, 0.68, 10]} />
-            <meshStandardMaterial color="#34d399" emissive="#34d399" emissiveIntensity={0.35} />
+            <cylinderGeometry args={[0.021, 0.021, 0.68, 10]} />
+            <meshStandardMaterial color="#7E9BB5" emissive="#7E9BB5" emissiveIntensity={0.22} />
           </mesh>
           <mesh position={[0, 0.74, 0]}>
-            <coneGeometry args={[0.062, 0.16, 12]} />
-            <meshStandardMaterial color="#34d399" emissive="#34d399" emissiveIntensity={0.35} />
+            <coneGeometry args={[0.06, 0.16, 12]} />
+            <meshStandardMaterial color="#7E9BB5" emissive="#7E9BB5" emissiveIntensity={0.22} />
           </mesh>
         </group>
         {/* Plano osculador */}
         <mesh ref={oscPlaneRef}>
           <planeGeometry args={[1.15, 1.15]} />
           <meshStandardMaterial
-            color="#f59e0b"
+            color="#D9E8C7"
             transparent
-            opacity={0.18}
+            opacity={0.14}
             side={THREE.DoubleSide}
             depthWrite={false}
           />
@@ -357,8 +357,8 @@ function VectorField3D({
     const out: Array<{ pos: THREE.Vector3; dir: THREE.Vector3; color: THREE.Color }> = [];
     const coords = [-1.35, -0.45, 0.45, 1.35];
     const ys = [-0.9, 0, 0.9];
-    const cMin = new THREE.Color("#38bdf8");
-    const cMax = new THREE.Color("#f59e0b");
+    const cMin = new THREE.Color("#6FB3A8");
+    const cMax = new THREE.Color("#D9E8C7");
     for (const x of coords) {
       for (const y of ys) {
         for (const z of coords) {
@@ -559,20 +559,20 @@ function OrientedTorusSurface({
       >
         <torusGeometry args={[1.2, 0.45, 24, 56]} />
         <meshStandardMaterial
-          color="#1e4970"
-          roughness={0.32}
-          metalness={0.3}
+          color="#3A4754"
+          roughness={0.38}
+          metalness={0.22}
           transparent
-          opacity={0.86}
+          opacity={0.9}
         />
       </mesh>
       <instancedMesh ref={normalsRef} args={[undefined, undefined, samples.length]}>
         <coneGeometry args={[0.045, 0.24, 8]} />
         <meshStandardMaterial
-          color={normalSign === 1 ? "#34d399" : "#f59e0b"}
-          emissive={normalSign === 1 ? "#10b981" : "#d97706"}
-          emissiveIntensity={0.35}
-          roughness={0.28}
+          color={normalSign === 1 ? "#D9E8C7" : "#6FB3A8"}
+          emissive={normalSign === 1 ? "#9EB38A" : "#4E8980"}
+          emissiveIntensity={0.22}
+          roughness={0.32}
         />
       </instancedMesh>
     </group>
@@ -625,10 +625,10 @@ export default function MathSpace3D({
       gl={{ antialias: true, powerPreference: "high-performance", alpha: true }}
       onPointerMissed={() => onSelectInfo(null)}
     >
-      <ambientLight intensity={0.62} color="#dbeafe" />
-      <directionalLight position={[5, 7, 5]} intensity={1.35} color="#f0f9ff" />
-      <pointLight position={[-4, -3, -4]} intensity={0.65} color="#38bdf8" />
-      <pointLight position={[3, 2, -3]} intensity={0.45} color="#f59e0b" />
+      <ambientLight intensity={0.72} color="#F3F2EE" />
+      <directionalLight position={[5, 7, 5]} intensity={1.25} color="#F3F2EE" />
+      <pointLight position={[-4, -3, -4]} intensity={0.48} color="#7E9BB5" />
+      <pointLight position={[3, 2, -3]} intensity={0.4} color="#D9E8C7" />
 
       <CoordinateRig />
 
