@@ -21,6 +21,20 @@ from src.domain.expressions.ast_nodes import (
 from src.domain.math_engine import MathEngine
 
 
+def _collect_add_terms(node: ExpressionNode, adapter: MathEngine) -> list[sp.Expr]:
+    """Aplana cadenas asociativas de suma/resta sin perder agrupaciones de producto."""
+    if isinstance(node, Add):
+        return _collect_add_terms(node.left, adapter) + _collect_add_terms(
+            node.right, adapter
+        )
+    if isinstance(node, Subtract):
+        right_expr = preserve_ast(node.right, adapter)
+        return _collect_add_terms(node.left, adapter) + [
+            sp.Mul(-1, right_expr, evaluate=False)
+        ]
+    return [preserve_ast(node, adapter)]
+
+
 def preserve_ast(node: ExpressionNode, adapter: MathEngine) -> sp.Expr:
     """Convierte un nodo AST validado a SymPy preservando agrupaciones y signos."""
     if isinstance(node, NumberLiteral):
@@ -31,18 +45,8 @@ def preserve_ast(node: ExpressionNode, adapter: MathEngine) -> sp.Expr:
         return sp.Symbol(node.name, real=True)
     if isinstance(node, Constant):
         return adapter.ast_to_sympy(node)
-    if isinstance(node, Add):
-        return sp.Add(
-            preserve_ast(node.left, adapter),
-            preserve_ast(node.right, adapter),
-            evaluate=False,
-        )
-    if isinstance(node, Subtract):
-        return sp.Add(
-            preserve_ast(node.left, adapter),
-            sp.Mul(-1, preserve_ast(node.right, adapter), evaluate=False),
-            evaluate=False,
-        )
+    if isinstance(node, (Add, Subtract)):
+        return sp.Add(*_collect_add_terms(node, adapter), evaluate=False)
     if isinstance(node, Multiply):
         return sp.Mul(
             preserve_ast(node.left, adapter),

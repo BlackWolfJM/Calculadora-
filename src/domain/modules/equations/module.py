@@ -3,8 +3,8 @@ from typing import Any
 
 import sympy
 
-from src.domain.domain_checks import real_domain
-from src.domain.expressions.ast_nodes import ExpressionNode
+from src.domain.domain_checks import nodes, real_domain
+from src.domain.expressions.ast_nodes import Divide, ExpressionNode, Power
 from src.domain.math_engine import MathEngine as SympyAdapter
 from src.domain.modules.protocol import MathModule
 from src.domain.responses import (
@@ -14,10 +14,31 @@ from src.domain.responses import (
     ResultItem,
     SolutionResponse,
 )
+from src.domain.steps import StepCoverage
 
 from .linear_ast import original_sides
 from .linear_steps import build_linear_trace
+from .quadratic_steps import QuadraticWorkedTrace, build_quadratic_worked_steps
 from .steps import EquationStepGenerator
+
+
+def _has_variable_denominator(
+    expression: ExpressionNode,
+    variable: sympy.Symbol,
+    adapter: SympyAdapter,
+) -> bool:
+    """Detecta denominadores o potencias negativas que dependen de la incógnita."""
+    for node in nodes(expression):
+        if isinstance(node, Divide):
+            denominator = adapter.ast_to_sympy(node.right)
+            if variable in denominator.free_symbols:
+                return True
+        if isinstance(node, Power):
+            exponent = adapter.ast_to_sympy(node.exponent)
+            base = adapter.ast_to_sympy(node.base)
+            if exponent.is_negative is True and variable in base.free_symbols:
+                return True
+    return False
 
 
 class EquationsModule(MathModule):
@@ -46,8 +67,10 @@ class EquationsModule(MathModule):
             solution_set = solution_set.intersect(original_domain)
 
             # 3. Generar pasos educativos preservando la entrada original
+            has_var_denom = _has_variable_denominator(expression, var, self.adapter)
             sides: tuple[sympy.Expr, sympy.Expr] | None = None
             linear_trace = None
+            quadratic_trace: QuadraticWorkedTrace | None = None
             try:
                 original_left, original_right = original_sides(
                     expression, self.adapter
@@ -60,16 +83,28 @@ class EquationsModule(MathModule):
                     original_domain,
                     solution_set,
                 )
+                if linear_trace is None and not has_var_denom:
+                    quadratic_trace = build_quadratic_worked_steps(
+                        original_left,
+                        original_right,
+                        var,
+                        original_domain,
+                        solution_set,
+                    )
             except (TypeError, ValueError):
                 sides = None
                 linear_trace = None
+                quadratic_trace = None
 
             step_outcome = self.step_generator.generate_steps(
                 expr,
                 var,
                 solution_set,
                 linear_trace=linear_trace,
+                quadratic_trace=quadratic_trace,
                 original_sides=sides,
+                original_domain=original_domain,
+                has_variable_denominator=has_var_denom,
             )
 
             # 4. Formatear la respuesta
@@ -102,20 +137,30 @@ class EquationsModule(MathModule):
 
             calc = CalculationBlock(status="success", primary_result=item)
 
-            status = (
-                ResolutionStatus.PARTIAL
-                if linear_trace is not None
-                and linear_trace.conditional_latex is not None
-                else ResolutionStatus.UNEVALUATED
-                if solution_set.has(sympy.ConditionSet)
-                else ResolutionStatus.SUCCESS
+            warnings = (
+                list(quadratic_trace.warnings)
+                if quadratic_trace is not None
+                else []
             )
+
+            if linear_trace is not None and linear_trace.conditional_latex is not None:
+                status = ResolutionStatus.PARTIAL
+            elif solution_set.has(sympy.ConditionSet):
+                status = ResolutionStatus.UNEVALUATED
+            elif (
+                quadratic_trace is not None
+                and quadratic_trace.coverage == StepCoverage.PARTIAL
+            ):
+                status = ResolutionStatus.PARTIAL
+            else:
+                status = ResolutionStatus.SUCCESS
 
             return SolutionResponse(
                 response_id=str(uuid.uuid4()),
                 status=status,
                 calculation=calc,
                 procedure=step_outcome,
+                warnings=warnings,
             )
 
         except Exception as e:

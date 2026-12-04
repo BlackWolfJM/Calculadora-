@@ -33,7 +33,7 @@ jobs:
 
       - name: Verify Python web bridge, P0 integrity, vectorial & bundle math-core.zip
         run: |
-          pytest tests/unit/application/test_web_bridge.py tests/unit/math/test_p0_integrity.py tests/unit/math/test_equations.py tests/unit/math/test_linear_procedures.py tests/unit/modules/test_vectorial_phase1.py tests/unit/modules/test_vectorial_pr02_pr04.py tests/unit/modules/test_vectorial_pr05_pr06.py tests/unit/modules/test_vectorial_pr07_pr09.py tests/unit/modules/test_vectorial_pr10_pr11.py tests/unit/modules/test_vectorial_pr12_pr13.py tests/unit/modules/test_vectorial_pr14_pr15.py tests/unit/modules/test_vectorial_ecc_review_regressions.py -q
+          pytest tests/unit/application/test_web_bridge.py tests/unit/math/test_p0_integrity.py tests/unit/math/test_equations.py tests/unit/math/test_linear_procedures.py tests/unit/math/test_quadratic_detailed_reference.py tests/unit/math/test_quadratic_integration.py tests/unit/modules/test_vectorial_phase1.py tests/unit/modules/test_vectorial_pr02_pr04.py tests/unit/modules/test_vectorial_pr05_pr06.py tests/unit/modules/test_vectorial_pr07_pr09.py tests/unit/modules/test_vectorial_pr10_pr11.py tests/unit/modules/test_vectorial_pr12_pr13.py tests/unit/modules/test_vectorial_pr14_pr15.py tests/unit/modules/test_vectorial_ecc_review_regressions.py -q
           python scripts/bundle_math_core.py
 
       - name: Setup Node.js

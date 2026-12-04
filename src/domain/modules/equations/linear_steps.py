@@ -109,8 +109,8 @@ def _balanced_moves(
 ) -> list[EducationalStep]:
     """Explicita traslados del término variable y luego de las constantes."""
     try:
-        left_poly = sp.Poly(sp.expand(left), variable)
-        right_poly = sp.Poly(sp.expand(right), variable)
+        left_poly = sp.Poly(sp.expand(left.doit()), variable)
+        right_poly = sp.Poly(sp.expand(right.doit()), variable)
         if any(
             p.degree() not in (sp.S.NegativeInfinity, 0, 1)
             for p in (left_poly, right_poly)
@@ -177,7 +177,7 @@ def build_linear_trace(
     left0, right0 = left, right
     left, right = _exact_decimal(left), _exact_decimal(right)
     numeric_lcm = _numeric_denominators_lcm(left, right)
-    together = sp.together(left - right)
+    together = sp.together(left.doit() - right.doit())
     cancelled = sp.cancel(together)
     numerator, denominator = sp.fraction(cancelled)
     if numeric_lcm > 1 and not denominator.has(variable):

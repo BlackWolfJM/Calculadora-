@@ -4,6 +4,7 @@ from src.domain.math_engine import MathEngine as SympyAdapter
 from src.domain.steps import EducationalStep, StepCoverage, StepOutcome, StepStatus
 
 from .linear_steps import LinearTrace
+from .quadratic_steps import QuadraticWorkedTrace, build_quadratic_worked_steps
 
 
 class EquationStepGenerator:
@@ -19,7 +20,10 @@ class EquationStepGenerator:
         solutions: object,
         *,
         linear_trace: LinearTrace | None = None,
+        quadratic_trace: QuadraticWorkedTrace | None = None,
         original_sides: tuple[sympy.Expr, sympy.Expr] | None = None,
+        original_domain: sympy.Set | None = None,
+        has_variable_denominator: bool = False,
     ) -> StepOutcome:
         try:
             if linear_trace is not None:
@@ -46,6 +50,56 @@ class EquationStepGenerator:
                 return StepOutcome(
                     status=StepStatus.SUCCESS,
                     coverage=linear_trace.coverage,
+                    steps=[root],
+                )
+
+            if original_sides is not None:
+                lhs_side, rhs_side = original_sides
+            elif isinstance(expr, sympy.Equality):
+                lhs_side, rhs_side = expr.lhs, expr.rhs
+            else:
+                lhs_side, rhs_side = expr, sympy.S.Zero
+
+            q_trace = quadratic_trace
+            if (
+                q_trace is None
+                and not has_variable_denominator
+                and isinstance(solutions, sympy.Set)
+            ):
+                q_trace = build_quadratic_worked_steps(
+                    lhs_side,
+                    rhs_side,
+                    var,
+                    original_domain
+                    if original_domain is not None
+                    else sympy.S.Reals,
+                    solutions,
+                )
+
+            if q_trace is not None:
+                before = sympy.latex(
+                    sympy.Eq(lhs_side, rhs_side, evaluate=False)
+                )
+                after = (
+                    r"\text{Sin solución}"
+                    if solutions == sympy.EmptySet
+                    else rf"{sympy.latex(var)}\in {sympy.latex(solutions)}"
+                )
+                root = EducationalStep(
+                    step_id="step_eq_0",
+                    rule_name="Resolución de Ecuación",
+                    explanation=(
+                        "Clasificamos la ecuación y desarrollamos sus "
+                        "transformaciones mediante reglas matemáticas válidas "
+                        "en el dominio original."
+                    ),
+                    before_latex=before,
+                    after_latex=after,
+                    sub_steps=list(q_trace.steps),
+                )
+                return StepOutcome(
+                    status=StepStatus.SUCCESS,
+                    coverage=q_trace.coverage,
                     steps=[root],
                 )
 
