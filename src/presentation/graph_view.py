@@ -15,6 +15,18 @@ from PySide6.QtWidgets import QWidget
 from src.presentation import theme
 
 
+def _sanitize_json_payload(value: Any) -> Any:
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {k: _sanitize_json_payload(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_sanitize_json_payload(item) for item in value]
+    if isinstance(value, tuple):
+        return [_sanitize_json_payload(item) for item in value]
+    return value
+
+
 class _ViewportBridge(QObject):
     changed = Signal(object, object)
 
@@ -90,14 +102,43 @@ class GraphView(QWebEngineView):
                 aria-label="Gráfica matemática"></div>
             <script>
                 function renderPlot(dataJSON) {
-                    var data = JSON.parse(dataJSON).map((trace, i) => ({
-                        ...trace,
-                        line: {...trace.line,
-                               color: i % 2 ? '__SUCCESS__' : '__PRIMARY__',
-                               dash: i % 2 ? 'dash' : 'solid', width: 2.5}
-                    }));
+                    var raw = JSON.parse(dataJSON);
+                    var types3D = ['scatter3d', 'surface', 'cone', 'mesh3d',
+                                   'isosurface'];
+                    var is3D = raw.some((t) => types3D.includes(t.type));
+                    var data = raw.map((trace, i) => {
+                        if (
+                            is3D ||
+                            (trace.type && trace.type !== 'scatter') ||
+                            trace.line ||
+                            trace.colorscale ||
+                            trace.marker
+                        ) {
+                            return trace;
+                        }
+                        return {
+                            ...trace,
+                            line: {
+                                color: i % 2 ? '__SUCCESS__' : '__PRIMARY__',
+                                dash: i % 2 ? 'dash' : 'solid',
+                                width: 2.5
+                            }
+                        };
+                    });
 
-                    var layout = {
+                    var layout = is3D ? {
+                        margin: { t: 16, r: 16, b: 20, l: 16 },
+                        paper_bgcolor: '__SURFACE__',
+                        font: { color: '__TEXT__', family: 'Segoe UI', size: 13 },
+                        scene: {
+                            xaxis: { title: 'x', gridcolor: '__BORDER__' },
+                            yaxis: { title: 'y', gridcolor: '__BORDER__' },
+                            zaxis: { title: 'z', gridcolor: '__BORDER__' },
+                            aspectmode: 'data'
+                        },
+                        showlegend: true,
+                        legend: { x: 0, y: -0.05, orientation: 'h' }
+                    } : {
                         margin: { t: 16, r: 20, b: 65, l: 55 },
                         paper_bgcolor: '__SURFACE__',
                         plot_bgcolor: '__SURFACE__',
@@ -141,10 +182,11 @@ class GraphView(QWebEngineView):
         Dibuja la gráfica inyectando el JSON a través de JavaScript.
         `traces` es una lista de diccionarios compatibles con Plotly.
         """
-        self._pending_traces = traces
+        clean_traces = _sanitize_json_payload(traces)
+        self._pending_traces = clean_traces
         if self._loaded:
             self.page().runJavaScript(
-                f"renderPlot({json.dumps(json.dumps(traces, allow_nan=False))});"
+                f"renderPlot({json.dumps(json.dumps(clean_traces, allow_nan=False))});"
             )
 
     def _on_loaded(self, ok: bool) -> None:

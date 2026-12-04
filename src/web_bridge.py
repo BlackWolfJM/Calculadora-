@@ -268,7 +268,10 @@ def solve_json(payload_json: str) -> str:
         use_case = _get_runtime()
         response = use_case.execute(expression, module_id, parameters)
 
-        if request.get("include_graph") or parameters.get("include_graph"):
+        if (
+            (request.get("include_graph") or parameters.get("include_graph"))
+            and not response.graph_data
+        ):
             try:
                 traces = build_plot(expression, module_id, parameters, response)
                 response = dataclasses.replace(response, graph_data=traces)
@@ -336,7 +339,9 @@ def preview_latex_json(payload_json: str) -> str:
             )
 
         structured = module_id in STRUCTURED_MODULES and module_id != "matrices"
-        if module_id == "coordinates" and "=" in expression:
+        if module_id == "quadrics" or (
+            module_id == "coordinates" and "=" in expression
+        ):
             structured = False
         normalized = _get_normalizer().normalize(expression)
         parser = _get_parser()

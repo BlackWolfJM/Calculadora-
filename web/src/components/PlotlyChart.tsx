@@ -46,11 +46,12 @@ function loadPlotly(): Promise<PlotlyModule> {
 export function PlotlyChart({
   traces,
   view = "2d",
-  xRange = [-10, 10],
-  yRange = [-10, 10],
+  xRange,
+  yRange,
   height = 460,
 }: PlotlyChartProps) {
   const containerRef = useRef<PlotlyDiv | null>(null);
+  const clickBoundRef = useRef(false);
   const [loadingLib, setLoadingLib] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -74,6 +75,7 @@ export function PlotlyChart({
                   xaxis: { title: "x", gridcolor: "#dce2dc" },
                   yaxis: { title: "y", gridcolor: "#dce2dc" },
                   zaxis: { title: "z", gridcolor: "#dce2dc" },
+                  aspectmode: "data",
                 },
                 legend: { orientation: "h", y: -0.05 },
               }
@@ -82,7 +84,7 @@ export function PlotlyChart({
                 paper_bgcolor: "#ffffff",
                 plot_bgcolor: "#fafaf8",
                 xaxis: {
-                  range: xRange,
+                  ...(xRange ? { range: xRange } : { autorange: true }),
                   zeroline: true,
                   zerolinecolor: "#50615a",
                   zerolinewidth: 1.5,
@@ -90,7 +92,7 @@ export function PlotlyChart({
                   title: "x",
                 },
                 yaxis: {
-                  range: yRange,
+                  ...(yRange ? { range: yRange } : { autorange: true }),
                   zeroline: true,
                   zerolinecolor: "#50615a",
                   zerolinewidth: 1.5,
@@ -107,7 +109,8 @@ export function PlotlyChart({
           modeBarButtonsToRemove: ["lasso2d", "select2d"],
         }).then(() => {
           const el = containerRef.current;
-          if (!el || !el.on || view !== "2d") return;
+          if (!el || !el.on || view !== "2d" || clickBoundRef.current) return;
+          clickBoundRef.current = true;
           el.on("plotly_click", (evt: PlotlyClickEvent) => {
             const pt = evt.points?.[0];
             if (!pt || pt.x === undefined || pt.y === undefined) return;

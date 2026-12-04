@@ -168,10 +168,21 @@ class MainWindow(QMainWindow):
         nav.addWidget(self.btn_ecuaciones)
         nav.addWidget(self._structured_nav_button("matrices"))
         nav.addWidget(self._structured_nav_button("discrete"))
-        nav.addWidget(_label("Geometría y Vectores", "nav-group"))
-        nav.addWidget(self._structured_nav_button("vectors"))
-        nav.addWidget(self._structured_nav_button("analytic_geometry_3d"))
-        nav.addWidget(self._structured_nav_button("coordinates"))
+        nav.addWidget(_label("Cálculo Vectorial", "nav-group"))
+        for module_id in (
+            "vectors",
+            "analytic_geometry_3d",
+            "coordinates",
+            "quadrics",
+            "vector_functions",
+            "multivariable_analysis",
+            "multiple_integrals",
+            "vector_fields",
+            "surface_integrals",
+            "differential_forms",
+        ):
+            nav.addWidget(self._structured_nav_button(module_id))
+        nav.addWidget(_label("Geometría clásica", "nav-group"))
         nav.addWidget(self._structured_nav_button("geometry"))
         nav.addWidget(self._structured_nav_button("analytic_geometry"))
         self.btn_graficadora = self._nav_button("Graficadora", "graphing", "graph")
@@ -251,6 +262,13 @@ class MainWindow(QMainWindow):
                     "vectors",
                     "analytic_geometry_3d",
                     "coordinates",
+                    "quadrics",
+                    "vector_functions",
+                    "multivariable_analysis",
+                    "multiple_integrals",
+                    "vector_fields",
+                    "surface_integrals",
+                    "differential_forms",
                     "geometry",
                     "analytic_geometry",
                 )
@@ -636,6 +654,10 @@ class MainWindow(QMainWindow):
         self.verification_label = _label("", "success", True)
         self.result_reading_layout.addWidget(self.verification_label, 2)
         summary_layout.addLayout(self.result_reading_layout)
+        self.related_results_label = _label("", "muted", True)
+        self.related_results_label.setAccessibleName("Resultados complementarios")
+        self.related_results_label.hide()
+        summary_layout.addWidget(self.related_results_label)
         layout.addWidget(self.summary)
         self.notices = _label("", "warning", True)
         layout.addWidget(self.notices)
@@ -995,7 +1017,7 @@ class MainWindow(QMainWindow):
         else:
             try:
                 structured = self.current_module_id in STRUCTURED_MODULES
-                if (
+                if self.current_module_id == "quadrics" or (
                     self.current_module_id == "coordinates"
                     and self.structured_op_combo.currentData()
                     in {"surface_to_cylindrical", "surface_to_spherical"}
@@ -1247,6 +1269,18 @@ class MainWindow(QMainWindow):
             )
             self.result_math.setAccessibleDescription(result.value.canonical_text)
             self.result_math.render_math(result.value.latex, display_mode=True)
+            related = (
+                response.calculation.related_results if response.calculation else []
+            )
+            if related and module_id != "matrices":
+                lines = [
+                    f"• {item.label}: {item.value.canonical_text}" for item in related
+                ]
+                self.related_results_label.setText("\n".join(lines))
+                self.related_results_label.show()
+            else:
+                self.related_results_label.clear()
+                self.related_results_label.hide()
             evaluated = response.status.value != "unevaluated"
             self.verification_label.setText(
                 (response.verification or "Verificación no disponible")

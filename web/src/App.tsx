@@ -365,14 +365,26 @@ export function App() {
     [modules]
   );
 
+  const vectorialIds = useMemo(
+    () => [
+      "vectors",
+      "analytic_geometry_3d",
+      "coordinates",
+      "quadrics",
+      "vector_functions",
+      "multivariable_analysis",
+      "multiple_integrals",
+      "vector_fields",
+      "surface_integrals",
+      "differential_forms",
+      "vector_calculus",
+    ],
+    []
+  );
+
   const vectorialModules = useMemo(
-    () =>
-      modules.filter((m) =>
-        ["vectors", "analytic_geometry_3d", "coordinates", "vector_calculus"].includes(
-          m.id
-        )
-      ),
-    [modules]
+    () => modules.filter((m) => vectorialIds.includes(m.id)),
+    [modules, vectorialIds]
   );
 
   const appliedModules = useMemo(
@@ -385,13 +397,10 @@ export function App() {
             "equations",
             "multivariable",
             "matrices",
-            "vectors",
-            "analytic_geometry_3d",
-            "coordinates",
-            "vector_calculus",
+            ...vectorialIds,
           ].includes(m.id)
       ),
-    [modules]
+    [modules, vectorialIds]
   );
 
   const matrixModule = useMemo(
@@ -786,14 +795,35 @@ export function App() {
               </section>
             )}
 
-            {response?.graph_data && response.graph_data.length > 0 && (
-              <section className="card" aria-label="Gráfica comparativa">
-                <div className="card-title-row">
-                  <h2>Gráfica comparativa (Original vs. Resultado)</h2>
-                </div>
-                <PlotlyChart traces={response.graph_data} view="2d" height={340} />
-              </section>
-            )}
+            {response?.graph_data && response.graph_data.length > 0 && (() => {
+              const is3DPlot = response.graph_data.some((trace) =>
+                ["scatter3d", "surface", "cone", "mesh3d", "isosurface"].includes(
+                  String(trace.type ?? "")
+                )
+              );
+              const isDerivativeOrIntegral =
+                activeId === "derivatives" || activeId === "integrals";
+              return (
+                <section className="card" aria-label="Gráfica interactiva">
+                  <div className="card-title-row">
+                    <h2>
+                      {isDerivativeOrIntegral
+                        ? "Gráfica comparativa (Original vs. Resultado)"
+                        : is3DPlot
+                        ? "Visualización geométrica 3D"
+                        : "Visualización geométrica 2D"}
+                    </h2>
+                  </div>
+                  <PlotlyChart
+                    traces={response.graph_data}
+                    view={is3DPlot ? "3d" : "2d"}
+                    xRange={isDerivativeOrIntegral ? [-10, 10] : undefined}
+                    yRange={isDerivativeOrIntegral ? [-10, 10] : undefined}
+                    height={is3DPlot ? 440 : 360}
+                  />
+                </section>
+              );
+            })()}
 
             {response?.procedure?.steps && response.procedure.steps.length > 0 && (
               <section className="card" aria-label="Procedimiento paso a paso">

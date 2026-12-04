@@ -23,6 +23,12 @@ FUNCTIONS: dict[str, Callable[[sympy.Expr], sympy.Expr]] = {
     "cos": sympy.cos,
     "tan": sympy.tan,
     "tg": sympy.tan,
+    "sinh": sympy.sinh,
+    "cosh": sympy.cosh,
+    "tanh": sympy.tanh,
+    "asinh": sympy.asinh,
+    "acosh": sympy.acosh,
+    "atanh": sympy.atanh,
     "ln": sympy.log,
     "sqrt": sympy.sqrt,
     "abs": sympy.Abs,
@@ -76,9 +82,25 @@ class SympyAdapter:
             return sympy.Mul(left, right)
 
         elif isinstance(node, Power):
-            return sympy.Pow(
-                self.ast_to_sympy(node.base), self.ast_to_sympy(node.exponent)
-            )
+            base = self.ast_to_sympy(node.base)
+            exp = self.ast_to_sympy(node.exponent)
+            if base.is_number and exp.is_number and not (
+                base.has(sympy.I) or exp.has(sympy.I)
+            ):
+                try:
+                    b_val = abs(float(base.evalf(15)))
+                    e_val = abs(float(exp.evalf(15)))
+                    if e_val > 100.0 or (
+                        b_val > 1.0 and e_val * sympy.log(b_val, 2).evalf(10) > 1200.0
+                    ):
+                        raise ValueError(
+                            "El resultado de la potencia supera el límite seguro."
+                        )
+                except ValueError:
+                    raise
+                except Exception:
+                    pass
+            return sympy.Pow(base, exp)
 
         elif isinstance(node, Negate):
             return sympy.Mul(sympy.Integer(-1), self.ast_to_sympy(node.operand))

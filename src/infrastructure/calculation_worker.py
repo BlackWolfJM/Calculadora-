@@ -140,7 +140,7 @@ def run_calculation_process(
     try:
         use_case = build_math_runtime()
         response = use_case.execute(expression, module_id, parameters)
-        if parameters.get("include_graph", False):
+        if parameters.get("include_graph", False) and not response.graph_data:
             from src.infrastructure.plotting import build_plot
 
             try:
