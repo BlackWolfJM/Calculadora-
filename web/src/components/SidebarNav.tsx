@@ -88,22 +88,6 @@ export function findCategoryForModule(moduleId: string): string {
   return found?.label ?? "Cálculo y álgebra";
 }
 
-export function isSpatial3DModule(moduleId: string): boolean {
-  return [
-    "vectors",
-    "analytic_geometry_3d",
-    "coordinates",
-    "quadrics",
-    "vector_functions",
-    "multivariable_analysis",
-    "multiple_integrals",
-    "vector_fields",
-    "surface_integrals",
-    "differential_forms",
-    "vector_calculus",
-  ].includes(moduleId);
-}
-
 export function SidebarNav({
   modules,
   activeId,

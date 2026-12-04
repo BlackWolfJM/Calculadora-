@@ -138,15 +138,6 @@ export function IconPause(props: IconProps) {
   );
 }
 
-export function IconReset(props: IconProps) {
-  return (
-    <BaseIcon {...props}>
-      <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9" />
-      <path d="M4.5 4.5V9H9" />
-    </BaseIcon>
-  );
-}
-
 export function IconCheck(props: IconProps) {
   return (
     <BaseIcon {...props}>
@@ -168,15 +159,6 @@ export function IconClose(props: IconProps) {
   return (
     <BaseIcon {...props}>
       <path d="M6 6l12 12M18 6L6 18" />
-    </BaseIcon>
-  );
-}
-
-export function IconSearch(props: IconProps) {
-  return (
-    <BaseIcon {...props}>
-      <circle cx="11" cy="11" r="6.5" />
-      <path d="M16 16l4 4" />
     </BaseIcon>
   );
 }

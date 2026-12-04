@@ -14,15 +14,10 @@ import {
   IconKeyboard,
 } from "./components/Icons";
 import { MathKeyboard } from "./components/MathKeyboard";
-import { MathSpaceStage } from "./components/MathSpaceStage";
 import { MathTex } from "./components/MathTex";
 import { MatrixWorkspace } from "./components/MatrixWorkspace";
 import { PlotlyChart } from "./components/PlotlyChart";
-import {
-  SidebarNav,
-  findCategoryForModule,
-  isSpatial3DModule,
-} from "./components/SidebarNav";
+import { SidebarNav, findCategoryForModule } from "./components/SidebarNav";
 import { StepTree } from "./components/StepTree";
 import { GRAPHING_MODULE_ID, INITIAL_MODULES } from "./data/modulesCatalog";
 import { PyodideEngineClient } from "./engine/pyodideClient";
@@ -80,8 +75,6 @@ export function App() {
     () => findCategoryForModule(activeId),
     [activeId]
   );
-
-  const spatial3D = useMemo(() => isSpatial3DModule(activeId), [activeId]);
 
   useEffect(() => {
     const client = new PyodideEngineClient();
@@ -808,13 +801,6 @@ export function App() {
               }
               onCancel={handleCancel}
             />
-          ) : spatial3D ? (
-            <div className="spatial-split">
-              <div className="spatial-solver-col">{solverContent}</div>
-              <div className="spatial-3d-col">
-                <MathSpaceStage activeModuleId={activeId} />
-              </div>
-            </div>
           ) : (
             <div className="symbolic-stage">{solverContent}</div>
           )}
