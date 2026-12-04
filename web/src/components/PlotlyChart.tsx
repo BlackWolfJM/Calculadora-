@@ -46,11 +46,12 @@ function loadPlotly(): Promise<PlotlyModule> {
 export function PlotlyChart({
   traces,
   view = "2d",
-  xRange = [-10, 10],
-  yRange = [-10, 10],
+  xRange,
+  yRange,
   height = 460,
 }: PlotlyChartProps) {
   const containerRef = useRef<PlotlyDiv | null>(null);
+  const clickBoundRef = useRef(false);
   const [loadingLib, setLoadingLib] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -69,35 +70,66 @@ export function PlotlyChart({
           view === "3d"
             ? {
                 margin: { l: 10, r: 10, t: 24, b: 10 },
-                paper_bgcolor: "#ffffff",
-                scene: {
-                  xaxis: { title: "x", gridcolor: "#dce2dc" },
-                  yaxis: { title: "y", gridcolor: "#dce2dc" },
-                  zaxis: { title: "z", gridcolor: "#dce2dc" },
+                paper_bgcolor: "#222426",
+                font: {
+                  color: "#F3F2EE",
+                  family: "Plus Jakarta Sans, system-ui, sans-serif",
+                  size: 12,
                 },
-                legend: { orientation: "h", y: -0.05 },
+                colorway: ["#D9E8C7", "#6FB3A8", "#7E9BB5"],
+                scene: {
+                  bgcolor: "#191B1D",
+                  xaxis: {
+                    title: "x",
+                    gridcolor: "#2F3236",
+                    zerolinecolor: "#7E9BB5",
+                    color: "#9A9D9E",
+                  },
+                  yaxis: {
+                    title: "y",
+                    gridcolor: "#2F3236",
+                    zerolinecolor: "#7E9BB5",
+                    color: "#9A9D9E",
+                  },
+                  zaxis: {
+                    title: "z",
+                    gridcolor: "#2F3236",
+                    zerolinecolor: "#D9E8C7",
+                    color: "#9A9D9E",
+                  },
+                  aspectmode: "data",
+                },
+                legend: { orientation: "h", y: -0.05, font: { color: "#F3F2EE" } },
               }
             : {
                 margin: { l: 48, r: 20, t: 24, b: 44 },
-                paper_bgcolor: "#ffffff",
-                plot_bgcolor: "#fafaf8",
+                paper_bgcolor: "#222426",
+                plot_bgcolor: "#191B1D",
+                font: {
+                  color: "#F3F2EE",
+                  family: "Plus Jakarta Sans, system-ui, sans-serif",
+                  size: 12,
+                },
+                colorway: ["#D9E8C7", "#6FB3A8", "#7E9BB5"],
                 xaxis: {
-                  range: xRange,
+                  ...(xRange ? { range: xRange } : { autorange: true }),
                   zeroline: true,
-                  zerolinecolor: "#50615a",
-                  zerolinewidth: 1.5,
-                  gridcolor: "#e4e8e2",
+                  zerolinecolor: "#7E9BB5",
+                  zerolinewidth: 1.25,
+                  gridcolor: "#2A2C2F",
+                  color: "#9A9D9E",
                   title: "x",
                 },
                 yaxis: {
-                  range: yRange,
+                  ...(yRange ? { range: yRange } : { autorange: true }),
                   zeroline: true,
-                  zerolinecolor: "#50615a",
-                  zerolinewidth: 1.5,
-                  gridcolor: "#e4e8e2",
+                  zerolinecolor: "#7E9BB5",
+                  zerolinewidth: 1.25,
+                  gridcolor: "#2A2C2F",
+                  color: "#9A9D9E",
                   title: "y",
                 },
-                legend: { orientation: "h", y: -0.15 },
+                legend: { orientation: "h", y: -0.15, font: { color: "#F3F2EE" } },
                 hovermode: "closest",
               };
 
@@ -107,7 +139,8 @@ export function PlotlyChart({
           modeBarButtonsToRemove: ["lasso2d", "select2d"],
         }).then(() => {
           const el = containerRef.current;
-          if (!el || !el.on || view !== "2d") return;
+          if (!el || !el.on || view !== "2d" || clickBoundRef.current) return;
+          clickBoundRef.current = true;
           el.on("plotly_click", (evt: PlotlyClickEvent) => {
             const pt = evt.points?.[0];
             if (!pt || pt.x === undefined || pt.y === undefined) return;
@@ -124,10 +157,10 @@ export function PlotlyChart({
                   text: label,
                   showarrow: true,
                   arrowhead: 2,
-                  bgcolor: "#ffffff",
-                  bordercolor: "#216653",
+                  bgcolor: "#222426",
+                  bordercolor: "#D9E8C7",
                   borderwidth: 1,
-                  font: { color: "#24332f", size: 12 },
+                  font: { color: "#F3F2EE", size: 12 },
                 },
               ],
             });
@@ -151,7 +184,7 @@ export function PlotlyChart({
     <div className="plotly-shell" style={{ minHeight: `${height}px` }}>
       {loadingLib && (
         <div className="preview-muted" style={{ padding: "1rem" }}>
-          Cargando motor gráfico interactivo (Plotly)...
+          Cargando motor gráfico interactivo (Plotly)…
         </div>
       )}
       {loadError && <div className="error-box">{loadError}</div>}

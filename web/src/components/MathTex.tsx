@@ -21,6 +21,8 @@ export function MathTex({
       throwOnError: false,
       strict: "ignore",
       trust: false,
+      maxSize: 20,
+      maxExpand: 1000,
     });
   }, [latex, displayMode]);
 

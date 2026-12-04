@@ -5,8 +5,16 @@ import type {
   TableResult,
 } from "../engine/types";
 import { PlotlyChart } from "./PlotlyChart";
+import { IconClose, IconPause, IconPlay } from "./Icons";
 
-const PALETTE = ["#216653", "#7951A6", "#B45309", "#176D95", "#9E3C55", "#596A25"];
+const PALETTE = [
+  "#D9E8C7",
+  "#6FB3A8",
+  "#7E9BB5",
+  "#D8B46A",
+  "#C48B9F",
+  "#9BB57E",
+];
 
 interface GraphExample {
   name: string;
@@ -208,8 +216,8 @@ export function GraphingWorkspace({
         name: "Puntos notables",
         marker: {
           size: 9,
-          color: "#ffffff",
-          line: { color: "#216653", width: 2.5 },
+          color: "#222426",
+          line: { color: "#D9E8C7", width: 2.5 },
         },
         hovertemplate: "%{text}<extra></extra>",
       });
@@ -329,7 +337,7 @@ export function GraphingWorkspace({
                             setRows((prev) => prev.filter((item) => item.id !== row.id))
                           }
                         >
-                          ✕
+                          <IconClose size={13} />
                         </button>
                       )}
                     </div>
@@ -371,7 +379,7 @@ export function GraphingWorkspace({
                           setAnimating((prev) => ({ ...prev, [name]: !prev[name] }))
                         }
                       >
-                        {playing ? "⏸" : "▶"}
+                        {playing ? <IconPause size={12} /> : <IconPlay size={12} />}
                       </button>
                       <span className="slider-name">{name} =</span>
                       <input
@@ -460,7 +468,7 @@ export function GraphingWorkspace({
             {error && <div className="error-box">{error}</div>}
             {!engineReady ? (
               <div className="preview-muted" style={{ padding: "1.5rem" }}>
-                Esperando al motor matemático (Pyodide + NumPy + SymPy)...
+                Esperando al motor matemático (Pyodide + NumPy + SymPy)…
               </div>
             ) : (
               <PlotlyChart
@@ -472,7 +480,7 @@ export function GraphingWorkspace({
             )}
             {loading && (
               <p className="preview-muted" style={{ margin: "0.35rem 0 0" }}>
-                Actualizando gráfica...
+                Actualizando gráfica…
               </p>
             )}
           </div>

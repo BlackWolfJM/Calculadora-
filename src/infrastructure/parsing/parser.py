@@ -5,7 +5,7 @@ from lark import Lark
 from lark.exceptions import UnexpectedCharacters, UnexpectedToken
 
 from src.domain.errors import StructuredMathError
-from src.domain.expressions.ast_nodes import ExpressionNode, Symbol
+from src.domain.expressions.ast_nodes import ExpressionNode, ListLiteral, Symbol
 from src.domain.expressions.source_span import SourceSpan
 from src.infrastructure.parsing.ast_transformer import MathAstTransformer
 from src.infrastructure.parsing.normalizer import MathNormalizer
@@ -55,6 +55,9 @@ class MathParser:
         elif hasattr(ast, "arguments"):
             for arg in ast.arguments:
                 variables.update(self.extract_variables(arg))
+        elif isinstance(ast, ListLiteral):
+            for item in ast.items:
+                variables.update(self.extract_variables(item))
         return variables
 
     def parse(self, expression: str, *, structured: bool = False) -> ExpressionNode:
@@ -65,10 +68,13 @@ class MathParser:
         if not expression or not expression.strip():
             raise ValueError("La expresión matemática no puede estar vacía.")
 
-        if len(expression) > 200:
+        max_len = 400 if structured else 200
+        if len(expression) > max_len:
             raise ValueError("La expresión supera la longitud máxima permitida.")
 
         normalized_expr, offsets = self.normalizer.normalize_with_map(expression)
+        if len(normalized_expr) > max_len + 200:
+            raise ValueError("La expresión normalizada supera la longitud máxima.")
 
         def original_position(index):
             return offsets[index] if index < len(offsets) else len(expression)
@@ -102,7 +108,7 @@ class MathParser:
                 normalized_expr, start="structured" if structured else "start"
             )
             ast = remap(self.transformer.transform(tree))
-            self.security.validate(ast)
+            self.security.validate(ast, structured=structured)
             return ast
         except UnexpectedCharacters as e:
             # Token inesperado o carácter inválido

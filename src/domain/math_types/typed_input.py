@@ -38,6 +38,7 @@ class VectorWorkedResult:
     warnings: tuple[str, ...] = ()
     coverage: StepCoverage = StepCoverage.COMPLETE
     status: ResolutionStatus | None = None
+    graph_data: tuple[dict[str, Any], ...] = ()
 
 
 def parse_safe_expr(
@@ -165,6 +166,86 @@ def format_vector_latex(vec: sp.Matrix) -> str:
     return rf"\left({body}\right)"
 
 
+def extract_equation(
+    value: Any, *, allow_expr_as_zero: bool = True, name: str = "ecuación"
+) -> sp.Eq:
+    """Extrae `Eq(lhs, rhs)` o convierte una expresión `f` en `Eq(f, 0)`."""
+    if isinstance(value, sp.Equality):
+        lhs = extract_scalar(value.lhs)
+        rhs = extract_scalar(value.rhs)
+        return sp.Eq(lhs, rhs)
+    if allow_expr_as_zero and isinstance(value, sp.Expr):
+        return sp.Eq(extract_scalar(value), sp.Integer(0))
+    raise ValueError(f"Se esperaba una {name} con '=' (por ejemplo, x^2 + y^2 = 1).")
+
+
+def extract_symbol(
+    value: Any,
+    *,
+    allowed: frozenset[str] | None = None,
+    name: str = "variable",
+) -> sp.Symbol:
+    """Valida que un elemento sea un símbolo simple (variable)."""
+    if not isinstance(value, sp.Symbol):
+        raise ValueError(
+            f"Se esperaba una {name} simbólica simple (por ejemplo, x o t)."
+        )
+    if allowed is not None and value.name not in allowed:
+        opts = ", ".join(sorted(allowed))
+        raise ValueError(f"La {name} '{value.name}' no está permitida (usa: {opts}).")
+    return sp.Symbol(value.name, real=True)
+
+
+def extract_interval(value: Any, *, name: str = "intervalo") -> tuple[sp.Expr, sp.Expr]:
+    """Valida un intervalo `[a, b]` de expresiones escalares reales finitas."""
+    a_raw, b_raw = require_items(value, 2, f"Para {name} usa [a, b].")
+    return extract_scalar(a_raw), extract_scalar(b_raw)
+
+
+def extract_bound_spec(
+    value: Any, *, name: str = "límite de integración"
+) -> tuple[sp.Symbol, sp.Expr, sp.Expr]:
+    """Valida un límite estructurado `[var, inferior, superior]`."""
+    var_raw, lo_raw, hi_raw = require_items(
+        value, 3, f"Para {name} usa [variable, inferior, superior]."
+    )
+    var = extract_symbol(var_raw, name="variable de integración")
+    lo = extract_scalar(lo_raw)
+    hi = extract_scalar(hi_raw)
+    if var in lo.free_symbols or var in hi.free_symbols:
+        raise ValueError(
+            f"Los límites de '{var.name}' no pueden depender de la propia '{var.name}'."
+        )
+    return var, lo, hi
+
+
+def extract_int(
+    value: Any, *, min_val: int, max_val: int, name: str = "entero"
+) -> int:
+    """Valida un entero exacto dentro de `[min_val, max_val]`."""
+    scalar = extract_scalar(value)
+    if scalar.is_Integer is not True:
+        raise ValueError(f"El parámetro {name} debe ser un número entero.")
+    iv = int(scalar)
+    if iv < min_val or iv > max_val:
+        raise ValueError(
+            f"El parámetro {name} debe estar entre {min_val} y {max_val}."
+        )
+    return iv
+
+
+def extract_point_dict(
+    value: Any, variables: tuple[sp.Symbol, ...]
+) -> dict[sp.Symbol, sp.Expr]:
+    """Valida un punto `[a, b, ...]` emparejado con `variables`."""
+    coords = require_items(
+        value,
+        len(variables),
+        f"El punto debe tener {len(variables)} coordenadas.",
+    )
+    return {var: extract_scalar(c) for var, c in zip(variables, coords, strict=True)}
+
+
 def numeric_approx_text(expr: sp.Expr, digits: int = 6) -> str | None:
     """Devuelve aproximación decimal legible solo para constantes numéricas."""
     if expr.free_symbols:
@@ -245,4 +326,5 @@ class TypedModuleBase:
             ),
             verification=worked.verification,
             warnings=list(worked.warnings),
+            graph_data=list(worked.graph_data),
         )

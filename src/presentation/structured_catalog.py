@@ -2,6 +2,14 @@
 
 from dataclasses import dataclass
 
+from src.domain.modules.differential_forms import CATALOG_OPS as DIFF_FORMS_OPS
+from src.domain.modules.multiple_integrals import CATALOG_OPS as MULT_INT_OPS
+from src.domain.modules.multivariable_analysis import CATALOG_OPS as MV_ANALYSIS_OPS
+from src.domain.modules.quadrics import CATALOG_OPS as QUADRICS_OPS
+from src.domain.modules.surface_integrals import CATALOG_OPS as SURFACE_OPS
+from src.domain.modules.vector_fields import CATALOG_OPS as VECTOR_FIELDS_OPS
+from src.domain.modules.vector_functions import CATALOG_OPS as VECTOR_FUNCS_OPS
+
 
 @dataclass(frozen=True)
 class Operation:
@@ -9,6 +17,15 @@ class Operation:
     instruction: str
     example: str
     input_kind: str = "single"
+
+
+def _ops_from_catalog(
+    raw_ops: dict[str, tuple[str, str, str]],
+) -> dict[str, Operation]:
+    return {
+        op_id: Operation(name, instruction, example)
+        for op_id, (name, instruction, example) in raw_ops.items()
+    }
 
 
 @dataclass(frozen=True)
@@ -291,6 +308,48 @@ MODULES = {
                 "x^2 + y^2 + z^2 = 25",
             ),
         },
+    ),
+    "quadrics": Module(
+        "Cónicas y cuádricas 3D",
+        "Cuádricas",
+        "graph",
+        _ops_from_catalog(QUADRICS_OPS),
+    ),
+    "vector_functions": Module(
+        "Funciones vectoriales r(t)",
+        "Curvas r(t)",
+        "derivative",
+        _ops_from_catalog(VECTOR_FUNCS_OPS),
+    ),
+    "multivariable_analysis": Module(
+        "Análisis multivariable y optimización",
+        "Anál. multiv.",
+        "multivariable",
+        _ops_from_catalog(MV_ANALYSIS_OPS),
+    ),
+    "multiple_integrals": Module(
+        "Integrales múltiples y jacobianos",
+        "Int. múltiples",
+        "integral",
+        _ops_from_catalog(MULT_INT_OPS),
+    ),
+    "vector_fields": Module(
+        "Campos, línea y Teorema de Green",
+        "Campos/Green",
+        "multivariable",
+        _ops_from_catalog(VECTOR_FIELDS_OPS),
+    ),
+    "surface_integrals": Module(
+        "Superficies, flujo, Stokes y Gauss",
+        "Superficies",
+        "graph",
+        _ops_from_catalog(SURFACE_OPS),
+    ),
+    "differential_forms": Module(
+        "Formas diferenciales y Maxwell",
+        "Formas/Maxwell",
+        "equation",
+        _ops_from_catalog(DIFF_FORMS_OPS),
     ),
     "definite_integrals": Module(
         "Integral definida",

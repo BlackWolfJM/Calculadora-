@@ -64,6 +64,48 @@ def test_catalog_exposes_all_eleven_modules_and_matrix_operations() -> None:
         ("geometry", "[3, 4, 5]", {"operation": "triangle_area"}, "6"),
         ("analytic_geometry", "[[0, 0], [3, 4]]", {"operation": "distance"}, "5"),
         ("discrete", "[10, 3]", {"operation": "combinations"}, "120"),
+        (
+            "quadrics",
+            "z = x^2 - y^2",
+            {"operation": "classify_quadric"},
+            "Paraboloide hiperbólico",
+        ),
+        (
+            "vector_functions",
+            "[[cos(t), sin(t), t], t]",
+            {"operation": "curvature_torsion"},
+            "1/2",
+        ),
+        (
+            "multivariable_analysis",
+            "[x + y, x^2 + y^2 = 1, [x, y]]",
+            {"operation": "lagrange_multipliers"},
+            "sqrt(2)",
+        ),
+        (
+            "multiple_integrals",
+            "[x + y, [y, 0, x], [x, 0, 1]]",
+            {"operation": "double_cartesian"},
+            "1/2",
+        ),
+        (
+            "vector_fields",
+            "[[-y/2, x/2], [0, 0, 1]]",
+            {"operation": "greens_theorem"},
+            "pi",
+        ),
+        (
+            "surface_integrals",
+            "[[y, y*z, z^2], [2, 5]]",
+            {"operation": "gauss_divergence"},
+            "150*pi",
+        ),
+        (
+            "differential_forms",
+            "[[-y, x], 1]",
+            {"operation": "exterior_derivative"},
+            "2",
+        ),
     ],
 )
 def test_solve_json_covers_all_eleven_calculator_modules(
