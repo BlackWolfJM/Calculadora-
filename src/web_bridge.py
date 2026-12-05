@@ -18,6 +18,8 @@ import sympy as sp  # type: ignore[import-untyped]
 from src.application.build_math_runtime import build_math_runtime
 from src.application.solve_expression import SolveExpressionUseCase
 from src.domain.errors import StructuredMathError
+from src.domain.expressions.ast_nodes import Equals
+from src.domain.modules.equations.linear_ast import original_sides
 from src.domain.responses import ResolutionStatus, SolutionResponse
 from src.domain.steps import StepCoverage, StepStatus
 from src.infrastructure.graphing_workspace import (
@@ -349,8 +351,19 @@ def preview_latex_json(payload_json: str) -> str:
         variables = sorted(parser.extract_variables(ast_node))
         latex = ""
         if not structured:
-            sympy_expr = _get_adapter().ast_to_sympy(ast_node)
-            latex = str(sp.latex(sympy_expr))
+            adapter = _get_adapter()
+            if isinstance(ast_node, Equals):
+                try:
+                    left_side, right_side = original_sides(ast_node, adapter)
+                    latex = str(
+                        sp.latex(sp.Eq(left_side, right_side, evaluate=False))
+                    )
+                except (TypeError, ValueError):
+                    sympy_expr = adapter.ast_to_sympy(ast_node)
+                    latex = str(sp.latex(sympy_expr))
+            else:
+                sympy_expr = adapter.ast_to_sympy(ast_node)
+                latex = str(sp.latex(sympy_expr))
 
         return _dumps(
             {

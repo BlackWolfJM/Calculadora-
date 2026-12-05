@@ -36,7 +36,9 @@ from PySide6.QtWidgets import (
 )
 
 from src.domain.errors import StructuredMathError
+from src.domain.expressions.ast_nodes import Equals
 from src.domain.history import HistoryEntry, HistoryRepository
+from src.domain.modules.equations.linear_ast import original_sides
 from src.domain.responses import SolutionResponse
 from src.domain.steps import EducationalStep, StepCoverage
 from src.infrastructure.parsing.matrix_parser import parse_matrix_input
@@ -1034,8 +1036,14 @@ class MainWindow(QMainWindow):
                 self.status_label.setText("Entrada válida")
                 if ast is not None and not structured:
                     try:
-                        expr = self.adapter.ast_to_sympy(ast)
-                        latex_str = sp.latex(expr)
+                        if isinstance(ast, Equals):
+                            left_side, right_side = original_sides(ast, self.adapter)
+                            latex_str = sp.latex(
+                                sp.Eq(left_side, right_side, evaluate=False)
+                            )
+                        else:
+                            expr = self.adapter.ast_to_sympy(ast)
+                            latex_str = sp.latex(expr)
                         self.interpretation_math.render_math(
                             latex_str, display_mode=False
                         )
