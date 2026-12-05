@@ -63,33 +63,54 @@ def _verify_candidate(
     x: sp.Symbol,
     candidate: sp.Expr,
     domain: sp.Set,
-) -> tuple[bool | None, str]:
+) -> tuple[bool | None, str, sp.Expr | None, sp.Expr | None]:
     """Compara ambos miembros y verifica pertenencia al dominio original."""
     try:
         included = sp.simplify(domain.contains(candidate))
-        if included is sp.S.false:
-            return False, "El candidato NO pertenece al dominio original."
         left = sp.simplify(lhs.subs(x, candidate))
         right = sp.simplify(rhs.subs(x, candidate))
+        if included is sp.S.false:
+            return False, "El candidato NO pertenece al dominio original.", left, right
         match = sp.simplify(left - right)
         if included is sp.S.true and (match == 0 or match.is_zero is True):
             return (
                 True,
                 "Las sustituciones en ambos miembros coinciden y el candidato "
                 "pertenece al dominio.",
+                left,
+                right,
             )
         if match.is_zero is False:
-            return False, "La sustitución no satisface la igualdad original."
+            return (
+                False,
+                "La sustitución no satisface la igualdad original.",
+                left,
+                right,
+            )
         return (
             None,
             "No se pudo concluir completamente la pertenencia al dominio "
             "o la igualdad.",
+            left,
+            right,
         )
     except (TypeError, ValueError, NotImplementedError):
         return (
             None,
             "No se pudo evaluar de forma concluyente la comprobación simbólica.",
+            None,
+            None,
         )
+
+
+def _has_unsafe_power_expansion(expr: sp.Expr) -> bool:
+    """Evita expansiones combinatorias costosas como (x + a + b + c + d)^10."""
+    for node in sp.preorder_traversal(expr):
+        if isinstance(node, sp.Pow) and node.base.is_Add:
+            exp = node.exp
+            if exp.is_Integer and abs(int(exp)) > 6:
+                return True
+    return False
 
 
 def _finite_solutions(solutions: sp.Set) -> list[sp.Expr] | None:
@@ -121,8 +142,14 @@ def build_quadratic_worked_steps(
     x = variable
     lhs_expr = _as_sympy_expr(lhs)
     rhs_expr = _as_sympy_expr(rhs)
+    if _has_unsafe_power_expansion(lhs_expr) or _has_unsafe_power_expansion(rhs_expr):
+        return None
     eval_lhs = lhs_expr.doit()
     eval_rhs = rhs_expr.doit()
+    if eval_lhs.has(sp.zoo, sp.nan, sp.oo, -sp.oo) or eval_rhs.has(
+        sp.zoo, sp.nan, sp.oo, -sp.oo
+    ):
+        return None
     try:
         residual = sp.expand(eval_lhs - eval_rhs)
         poly = sp.Poly(residual, x)
@@ -134,10 +161,13 @@ def build_quadratic_worked_steps(
     a, b, c = (sp.simplify(z) for z in poly.all_coeffs())
     if a.is_zero is True:
         return None  # La rama lineal es responsabilidad del generador lineal.
+    if any(coeff.is_real is False or coeff.has(sp.I) for coeff in (a, b, c)):
+        return None  # Solo cuadráticas con coeficientes reales en esta ruta.
 
+    v_tex = sp.latex(x)
     base_eq = _equation(lhs_expr, rhs_expr)
     standard_eq = _equation(residual, sp.Integer(0))
-    generic_eq = r"ax^2+bx+c=0"
+    generic_eq = rf"a{v_tex}^2+b{v_tex}+c=0"
     domain_tex = sp.latex(original_domain)
     children_standard = [
         _s(
@@ -436,9 +466,9 @@ def build_quadratic_worked_steps(
             )
         )
 
-    formula_tex = r"x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}"
+    formula_tex = rf"{v_tex}=\frac{{-b\pm\sqrt{{b^2-4ac}}}}{{2a}}"
     substituted_tex = (
-        rf"{sp.latex(x)}=\frac{{-({sp.latex(b)})\pm"
+        rf"{v_tex}=\frac{{-({sp.latex(b)})\pm"
         rf"\sqrt{{{delta_tex}}}}}{{2({sp.latex(a)})}}"
     )
     formula_children = [
@@ -495,8 +525,8 @@ def build_quadratic_worked_steps(
                 ),
                 substituted_tex,
                 (
-                    r"x_+=\frac{-b+\sqrt\Delta}{2a},\quad "
-                    r"x_-=\frac{-b-\sqrt\Delta}{2a}"
+                    rf"{v_tex}_+=\frac{{-b+\sqrt\Delta}}{{2a}},\quad "
+                    rf"{v_tex}_-=\frac{{-b-\sqrt\Delta}}{{2a}}"
                 ),
             )
         )
@@ -639,9 +669,38 @@ def build_quadratic_worked_steps(
     )
 
     verify_children: list[EducationalStep] = []
+    if roots is not None:
+        # Registrar cualquier raíz del polinomio excluida por el dominio original
+        # (incluso si otra raíz sí pertenece al dominio).
+        try:
+            raw = sp.solveset(residual, x, domain=sp.S.Reals)
+            if isinstance(raw, sp.FiniteSet):
+                excluded_idx = 0
+                for candidate in sorted(raw, key=sp.default_sort_key):
+                    is_in_domain = sp.simplify(
+                        original_domain.contains(candidate)
+                    )
+                    if is_in_domain is sp.S.false:
+                        excluded_idx += 1
+                        cand_tex = sp.latex(candidate)
+                        verify_children.append(
+                            _s(
+                                f"quad_excluded_{excluded_idx}",
+                                "Descartar candidata fuera del dominio",
+                                (
+                                    "La candidata resuelve el polinomio reducido "
+                                    "pero infringe la restricción original."
+                                ),
+                                rf"{v_tex}={cand_tex},\quad D={domain_tex}",
+                                rf"{cand_tex}\notin D",
+                            )
+                        )
+        except (TypeError, ValueError, NotImplementedError):
+            pass
+
     if roots is not None and len(roots) > 0:
         for idx, candidate in enumerate(roots, 1):
-            checked, why = _verify_candidate(
+            checked, why, lval, rval = _verify_candidate(
                 lhs_expr, rhs_expr, x, candidate, original_domain
             )
             if checked is not True:
@@ -650,8 +709,10 @@ def build_quadratic_worked_steps(
                     f"La comprobación de la raíz {idx} no fue concluyente "
                     "o resultó falsa."
                 )
-            lval = sp.simplify(lhs_expr.subs(x, candidate))
-            rval = sp.simplify(rhs_expr.subs(x, candidate))
+            if lval is None:
+                lval = sp.simplify(lhs_expr.subs(x, candidate))
+            if rval is None:
+                rval = sp.simplify(rhs_expr.subs(x, candidate))
             cand_tex = sp.latex(candidate)
             verify_children.extend(
                 [
@@ -664,7 +725,7 @@ def build_quadratic_worked_steps(
                         ),
                         rf"\text{{L.I.}}={sp.latex(lhs_expr)}",
                         (
-                            rf"\left.\text{{L.I.}}\right|_{{{sp.latex(x)}="
+                            rf"\left.\text{{L.I.}}\right|_{{{v_tex}="
                             rf"{cand_tex}}}={sp.latex(lval)}"
                         ),
                     ),
@@ -677,7 +738,7 @@ def build_quadratic_worked_steps(
                         ),
                         rf"\text{{L.D.}}={sp.latex(rhs_expr)}",
                         (
-                            rf"\left.\text{{L.D.}}\right|_{{{sp.latex(x)}="
+                            rf"\left.\text{{L.D.}}\right|_{{{v_tex}="
                             rf"{cand_tex}}}={sp.latex(rval)}"
                         ),
                     ),
@@ -687,7 +748,7 @@ def build_quadratic_worked_steps(
                         why,
                         rf"{sp.latex(lval)}\;\stackrel{{?}}{{=}}\;{sp.latex(rval)}",
                         (
-                            rf"{sp.latex(x)}={cand_tex}\in D"
+                            rf"{v_tex}={cand_tex}\in D"
                             if checked is True
                             else r"\text{Comprobación no concluyente}"
                         ),
@@ -695,31 +756,6 @@ def build_quadratic_worked_steps(
                 ]
             )
     elif roots == []:
-        try:
-            raw = sp.solveset(residual, x, domain=sp.S.Reals)
-            if isinstance(raw, sp.FiniteSet):
-                for idx, candidate in enumerate(
-                    sorted(raw, key=sp.default_sort_key), 1
-                ):
-                    is_in_domain = sp.simplify(
-                        original_domain.contains(candidate)
-                    )
-                    if is_in_domain is sp.S.false:
-                        cand_tex = sp.latex(candidate)
-                        verify_children.append(
-                            _s(
-                                f"quad_excluded_{idx}",
-                                "Descartar candidata fuera del dominio",
-                                (
-                                    "La candidata resuelve el polinomio reducido "
-                                    "pero infringe la restricción original."
-                                ),
-                                rf"{sp.latex(x)}={cand_tex},\quad D={domain_tex}",
-                                rf"{cand_tex}\notin D",
-                            )
-                        )
-        except (TypeError, ValueError, NotImplementedError):
-            pass
         justification = (
             "Como Δ<0 y a≠0, la ecuación no tiene soluciones reales."
             if is_delta_negative and is_a_certified

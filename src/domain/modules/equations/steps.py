@@ -21,6 +21,7 @@ class EquationStepGenerator:
         *,
         linear_trace: LinearTrace | None = None,
         quadratic_trace: QuadraticWorkedTrace | None = None,
+        quadratic_attempted: bool = False,
         original_sides: tuple[sympy.Expr, sympy.Expr] | None = None,
         original_domain: sympy.Set | None = None,
         has_variable_denominator: bool = False,
@@ -63,6 +64,7 @@ class EquationStepGenerator:
             q_trace = quadratic_trace
             if (
                 q_trace is None
+                and not quadratic_attempted
                 and not has_variable_denominator
                 and isinstance(solutions, sympy.Set)
             ):
@@ -116,8 +118,19 @@ class EquationStepGenerator:
             else:
                 after = f"{var.name} \\in {sympy.latex(solutions)}"
 
-            sub_steps = self._breakdown_steps(lhs, rhs, var, solutions)
-            coverage = StepCoverage.COMPLETE if sub_steps else StepCoverage.PARTIAL
+            domain_restricted = (
+                original_domain is not None and original_domain != sympy.S.Reals
+            )
+            if has_variable_denominator or domain_restricted:
+                sub_steps = []
+                coverage = StepCoverage.PARTIAL
+            else:
+                sub_steps = self._breakdown_steps(lhs, rhs, var, solutions)
+                coverage = (
+                    StepCoverage.COMPLETE
+                    if sub_steps and isinstance(solutions, sympy.FiniteSet)
+                    else StepCoverage.PARTIAL
+                )
             root_step = EducationalStep(
                 step_id="step_eq_0",
                 rule_name="Resolución de Ecuación",

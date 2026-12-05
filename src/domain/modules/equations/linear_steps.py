@@ -160,6 +160,47 @@ def _balanced_moves(
     return results
 
 
+def _has_unsafe_power_expansion(expr: sp.Expr) -> bool:
+    """Evita expansiones combinatorias costosas como (x + a + b + c + d)^10."""
+    for node in sp.preorder_traversal(expr):
+        if isinstance(node, sp.Pow) and node.base.is_Add:
+            exp = node.exp
+            if exp.is_Integer and abs(int(exp)) > 6:
+                return True
+    return False
+
+
+def _has_non_finite(expr: sp.Expr) -> bool:
+    """Detecta valores no finitos (zoo, nan, oo, -oo) antes de construir Poly."""
+    return bool(expr.has(sp.zoo, sp.nan, sp.oo, -sp.oo))
+
+
+def _strip_zero_leading_coeffs(
+    expr: sp.Expr, variable: sp.Symbol
+) -> tuple[sp.Poly, sp.Expr] | None:
+    """Construye Poly y simplifica coeficientes que sean simbólicamente cero."""
+    try:
+        poly = sp.Poly(expr, variable)
+    except (sp.PolynomialError, ValueError, TypeError):
+        return None
+    if poly.degree() in (sp.S.NegativeInfinity, 0, 1):
+        return poly, expr
+    if poly.degree() > 4:
+        return None
+    coeffs = [sp.simplify(c) for c in poly.all_coeffs()]
+    deg = poly.degree()
+    rebuilt = sum(
+        c * (variable ** (deg - idx))
+        for idx, c in enumerate(coeffs)
+        if c != 0
+    )
+    rebuilt_expr = sp.sympify(rebuilt) if rebuilt != 0 else sp.S.Zero
+    try:
+        return sp.Poly(rebuilt_expr, variable), rebuilt_expr
+    except (sp.PolynomialError, ValueError, TypeError):
+        return None
+
+
 def build_linear_trace(
     left: sp.Expr,
     right: sp.Expr,
@@ -174,24 +215,44 @@ def build_linear_trace(
     """
     if not isinstance(left, sp.Expr) or not isinstance(right, sp.Expr):
         return None
+    if _has_unsafe_power_expansion(left) or _has_unsafe_power_expansion(right):
+        return None
     left0, right0 = left, right
     left, right = _exact_decimal(left), _exact_decimal(right)
+    eval_diff = left.doit() - right.doit()
+    if _has_non_finite(eval_diff):
+        return None
     numeric_lcm = _numeric_denominators_lcm(left, right)
-    together = sp.together(left.doit() - right.doit())
+    together = sp.together(eval_diff)
+    if _has_non_finite(together):
+        return None
     cancelled = sp.cancel(together)
+    if _has_non_finite(cancelled):
+        return None
+    orig_denom = sp.fraction(together)[1]
     numerator, denominator = sp.fraction(cancelled)
-    if numeric_lcm > 1 and not denominator.has(variable):
+    param_denom = (
+        orig_denom
+        if orig_denom != 1
+        and not orig_denom.has(variable)
+        and bool(orig_denom.free_symbols)
+        else denominator
+        if denominator != 1
+        and not denominator.has(variable)
+        and bool(denominator.free_symbols)
+        else sp.S.One
+    )
+    if numeric_lcm > 1 and not denominator.has(variable) and param_denom == 1:
         scaled_num = sp.expand(numeric_lcm * cancelled)
-        try:
-            poly = sp.Poly(scaled_num, variable)
-        except (sp.PolynomialError, ValueError, TypeError):
+        stripped = _strip_zero_leading_coeffs(scaled_num, variable)
+        if stripped is None:
             return None
-        numerator = scaled_num
+        poly, numerator = stripped
     else:
-        try:
-            poly = sp.Poly(sp.expand(numerator), variable)
-        except (sp.PolynomialError, ValueError, TypeError):
+        stripped = _strip_zero_leading_coeffs(sp.expand(numerator), variable)
+        if stripped is None:
             return None
+        poly, numerator = stripped
     if poly.degree() not in (sp.S.NegativeInfinity, 0, 1):
         return None
 
@@ -309,18 +370,22 @@ def build_linear_trace(
             )
         )
 
-    if denominator != 1 and denominator.has(variable):
+    if denominator != 1 and (denominator.has(variable) or param_denom != 1):
+        denom_cond = param_denom if param_denom != 1 else denominator
         standard_sub.append(
             _child(
                 "lineal_clear_denominator",
                 "Eliminar denominadores con condiciones",
                 (
-                    "En el dominio original, el denominador es distinto de cero. "
-                    "Por ello el residual es cero exactamente cuando su numerador "
-                    "lo es."
+                    "El denominador paramétrico debe ser distinto de cero para "
+                    "que la expresión esté definida y pueda eliminarse."
+                    if param_denom != 1
+                    else "En el dominio original, el denominador es distinto "
+                    "de cero. Por ello el residual es cero exactamente cuando "
+                    "su numerador lo es."
                 ),
                 rf"\frac{{{sp.latex(numerator)}}}{{{sp.latex(denominator)}}}=0",
-                rf"{sp.latex(numerator)}=0\quad({sp.latex(denominator)}\neq 0)",
+                rf"{sp.latex(numerator)}=0\quad({sp.latex(denom_cond)}\neq 0)",
             )
         )
 
@@ -430,7 +495,7 @@ def build_linear_trace(
                 rf"{v_tex}={cand_tex}",
             )
         )
-        member = original_domain.contains(candidate)
+        member = sp.simplify(original_domain.contains(candidate))
         left_at = sp.simplify(left.subs(variable, candidate))
         right_at = sp.simplify(right.subs(variable, candidate))
         equality = sp.simplify(left_at - right_at)
@@ -448,6 +513,32 @@ def build_linear_trace(
                 )
             )
             conclusion = rf"{cand_tex}\notin {domain_tex}\Rightarrow S=\varnothing"
+        elif param_denom != 1:
+            pd_tex = sp.latex(param_denom)
+            coverage = StepCoverage.PARTIAL
+            conditional_latex = (
+                r"S=\begin{cases}"
+                rf"\left\{{{cand_tex}\right\}}&{pd_tex}\neq 0\\"
+                rf"\text{{Indefinida}}&{pd_tex}=0"
+                r"\end{cases}"
+            )
+            conditional_text = (
+                f"Si {param_denom}!=0: {variable.name} = {candidate}; "
+                f"si {param_denom}=0: indefinida (denominador nulo)."
+            )
+            solve_children.append(
+                _child(
+                    "lineal_param_denom_condition",
+                    "Condición de denominador paramétrico",
+                    (
+                        "La solución exige que el denominador paramétrico no "
+                        "se anule."
+                    ),
+                    rf"{v_tex}={cand_tex}",
+                    conditional_latex,
+                )
+            )
+            conclusion = conditional_latex
         elif member is sp.S.true and equality == 0:
             solve_children.append(
                 _child(

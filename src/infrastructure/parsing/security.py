@@ -275,6 +275,40 @@ class ASTSecurityValidator:
                         "Reduce la magnitud de la base o del exponente."
                     ),
                 )
+            if (
+                val is not None
+                and isinstance(node.base, Power)
+                and self._bounded_constant_value(node.base.exponent) is not None
+            ):
+                inner_exp = self._bounded_constant_value(node.base.exponent)
+                if inner_exp is not None and abs(val * inner_exp) > 24:
+                    self._raise_error(
+                        node,
+                        code="ERR_SECURITY_EXPONENT",
+                        message=(
+                            "Las potencias anidadas generan un grado demasiado alto."
+                        ),
+                        suggestion=(
+                            "Reduce los exponentes anidados para evitar "
+                            "expansiones excesivas."
+                        ),
+                    )
+            if (
+                val is not None
+                and abs(val) > 12
+                and isinstance(node.base, (Add, Subtract))
+            ):
+                self._raise_error(
+                    node,
+                    code="ERR_SECURITY_EXPONENT",
+                    message=(
+                        f"El exponente {val} sobre una suma genera un grado "
+                        "que excede el límite seguro."
+                    ),
+                    suggestion=(
+                        "Reduce el exponente sobre sumas o binomios a 12 o menos."
+                    ),
+                )
 
             self._check_node(
                 node.base,

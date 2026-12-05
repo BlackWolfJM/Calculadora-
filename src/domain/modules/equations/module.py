@@ -1,3 +1,4 @@
+import re
 import uuid
 from typing import Any
 
@@ -20,6 +21,14 @@ from .linear_ast import original_sides
 from .linear_steps import build_linear_trace
 from .quadratic_steps import QuadraticWorkedTrace, build_quadratic_worked_steps
 from .steps import EquationStepGenerator
+
+
+def _rationalize_floats(expr: sympy.Expr) -> sympy.Expr:
+    """Convierte Float finitos a Rational exactos para evitar ruido binario."""
+    if not isinstance(expr, sympy.Basic):
+        return expr
+    floats = {n: sympy.Rational(str(n)) for n in expr.atoms(sympy.Float)}
+    return expr.xreplace(floats) if floats else expr
 
 
 def _has_variable_denominator(
@@ -56,26 +65,44 @@ class EquationsModule(MathModule):
     ) -> SolutionResponse:
         try:
             var_name = parameters.get("variable", "x")
+            if not isinstance(var_name, str) or not re.fullmatch(
+                r"[A-Za-z]", var_name
+            ):
+                raise ValueError(
+                    "El nombre de la variable debe ser una sola letra (A-Z)."
+                )
 
-            # 1. Transformar a SymPy
-            expr = self.adapter.ast_to_sympy(expression)
+            # 1. Transformar a SymPy (con decimales exactos para evitar ruido float)
+            raw_expr = self.adapter.ast_to_sympy(expression)
             var = sympy.Symbol(var_name, real=True)
-
-            # 2. Computar el resultado puramente matemático y dominio original
-            original_domain = real_domain(expression, var, self.adapter)
-            solution_set = self.adapter.solve_equation(expr, var)
-            solution_set = solution_set.intersect(original_domain)
-
-            # 3. Generar pasos educativos preservando la entrada original
-            has_var_denom = _has_variable_denominator(expression, var, self.adapter)
             sides: tuple[sympy.Expr, sympy.Expr] | None = None
-            linear_trace = None
-            quadratic_trace: QuadraticWorkedTrace | None = None
             try:
                 original_left, original_right = original_sides(
                     expression, self.adapter
                 )
                 sides = (original_left, original_right)
+            except (TypeError, ValueError):
+                sides = None
+
+            if sides is not None:
+                solve_expr: sympy.Basic = sympy.Eq(
+                    sides[0].doit(), sides[1].doit()
+                )
+            else:
+                solve_expr = _rationalize_floats(raw_expr)
+
+            # 2. Computar el resultado puramente matemático y dominio original
+            original_domain = real_domain(expression, var, self.adapter)
+            solution_set = self.adapter.solve_equation(solve_expr, var)
+            solution_set = solution_set.intersect(original_domain)
+
+            # 3. Generar pasos educativos preservando la entrada original
+            has_var_denom = _has_variable_denominator(expression, var, self.adapter)
+            linear_trace = None
+            quadratic_trace: QuadraticWorkedTrace | None = None
+            quadratic_attempted = False
+            if sides is not None:
+                original_left, original_right = sides
                 linear_trace = build_linear_trace(
                     original_left,
                     original_right,
@@ -84,6 +111,7 @@ class EquationsModule(MathModule):
                     solution_set,
                 )
                 if linear_trace is None and not has_var_denom:
+                    quadratic_attempted = True
                     quadratic_trace = build_quadratic_worked_steps(
                         original_left,
                         original_right,
@@ -91,17 +119,14 @@ class EquationsModule(MathModule):
                         original_domain,
                         solution_set,
                     )
-            except (TypeError, ValueError):
-                sides = None
-                linear_trace = None
-                quadratic_trace = None
 
             step_outcome = self.step_generator.generate_steps(
-                expr,
+                raw_expr,
                 var,
                 solution_set,
                 linear_trace=linear_trace,
                 quadratic_trace=quadratic_trace,
+                quadratic_attempted=quadratic_attempted,
                 original_sides=sides,
                 original_domain=original_domain,
                 has_variable_denominator=has_var_denom,
@@ -143,7 +168,10 @@ class EquationsModule(MathModule):
                 else []
             )
 
-            if linear_trace is not None and linear_trace.conditional_latex is not None:
+            if linear_trace is not None and (
+                linear_trace.conditional_latex is not None
+                or linear_trace.coverage == StepCoverage.PARTIAL
+            ):
                 status = ResolutionStatus.PARTIAL
             elif solution_set.has(sympy.ConditionSet):
                 status = ResolutionStatus.UNEVALUATED

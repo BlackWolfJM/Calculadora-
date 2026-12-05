@@ -352,6 +352,7 @@ def preview_latex_json(payload_json: str) -> str:
         latex = ""
         if not structured:
             adapter = _get_adapter()
+            sympy_expr = adapter.ast_to_sympy(ast_node)
             if isinstance(ast_node, Equals):
                 try:
                     left_side, right_side = original_sides(ast_node, adapter)
@@ -359,10 +360,8 @@ def preview_latex_json(payload_json: str) -> str:
                         sp.latex(sp.Eq(left_side, right_side, evaluate=False))
                     )
                 except (TypeError, ValueError):
-                    sympy_expr = adapter.ast_to_sympy(ast_node)
                     latex = str(sp.latex(sympy_expr))
             else:
-                sympy_expr = adapter.ast_to_sympy(ast_node)
                 latex = str(sp.latex(sympy_expr))
 
         return _dumps(

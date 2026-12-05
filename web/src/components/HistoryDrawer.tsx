@@ -16,12 +16,33 @@ export interface HistoryRecord {
 const STORAGE_KEY = "calculadoras_web_history_v1";
 const MAX_HISTORY = 60;
 
+function isValidHistoryRecord(item: unknown): item is HistoryRecord {
+  if (!item || typeof item !== "object" || Array.isArray(item)) {
+    return false;
+  }
+  const rec = item as Record<string, unknown>;
+  return (
+    typeof rec.id === "string" &&
+    typeof rec.timestamp === "string" &&
+    typeof rec.moduleId === "string" &&
+    typeof rec.moduleTitle === "string" &&
+    typeof rec.operationId === "string" &&
+    typeof rec.expression === "string" &&
+    typeof rec.resultLatex === "string" &&
+    typeof rec.resultText === "string" &&
+    typeof rec.parameters === "object" &&
+    rec.parameters !== null &&
+    !Array.isArray(rec.parameters)
+  );
+}
+
 export function loadHistory(): HistoryRecord[] {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as HistoryRecord[]) : [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(isValidHistoryRecord).slice(0, MAX_HISTORY);
   } catch {
     return [];
   }

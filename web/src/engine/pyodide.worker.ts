@@ -32,7 +32,11 @@ function post(msg: WorkerResponseMessage): void {
 
 function resolveBundleUrl(baseUrl: string): string {
   const normalized = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
-  return new URL(`${normalized}math-core.zip`, self.location.origin).toString();
+  const resolved = new URL(`${normalized}math-core.zip`, self.location.origin);
+  if (resolved.origin !== self.location.origin) {
+    throw new Error("Origen de paquete matemático no permitido.");
+  }
+  return resolved.toString();
 }
 
 async function ensureInitialized(baseUrl: string): Promise<void> {

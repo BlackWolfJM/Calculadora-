@@ -176,6 +176,19 @@ export class PyodideEngineClient implements MathEngineClient {
       const timer =
         timeoutMs && timeoutMs > 0
           ? setTimeout(() => {
+              if (action === "preview") {
+                const entry = this.pending.get(id);
+                if (entry) {
+                  this.pending.delete(id);
+                  entry.reject(
+                    new CalculationCancelledError(
+                      "TIMEOUT",
+                      "La vista previa excedió el tiempo límite."
+                    )
+                  );
+                }
+                return;
+              }
               this.emitStatus({
                 state: "error",
                 message: "El cálculo excedió el tiempo máximo y se reinició el motor.",
@@ -285,6 +298,10 @@ export class PyodideEngineClient implements MathEngineClient {
           graph_data: [],
         };
       }
+      this.emitStatus({
+        state: "ready",
+        message: "Motor simbólico exacto listo en tu navegador.",
+      });
       throw err;
     }
   }

@@ -1,3 +1,4 @@
+import re
 import uuid
 from typing import Any, Dict
 
@@ -34,6 +35,28 @@ class SolveExpressionUseCase:
         normalized_expr = None
 
         try:
+            raw_var = parameters.get("variable")
+            if raw_var is not None and (
+                not isinstance(raw_var, str)
+                or not re.fullmatch(r"[A-Za-z]", raw_var)
+            ):
+                return SolutionResponse(
+                    response_id=response_id,
+                    status=ResolutionStatus.INVALID_INPUT,
+                    error="El nombre de la variable debe ser una sola letra (A-Z).",
+                )
+            raw_vars = parameters.get("variables")
+            if raw_vars is not None:
+                if not isinstance(raw_vars, (list, tuple)) or any(
+                    not isinstance(v, str) or not re.fullmatch(r"[A-Za-z]", v)
+                    for v in raw_vars
+                ):
+                    return SolutionResponse(
+                        response_id=response_id,
+                        status=ResolutionStatus.INVALID_INPUT,
+                        error="Todas las variables deben ser letras individuales.",
+                    )
+
             # 1. Normalización explícita para adjuntarla en la respuesta
             normalized_expr = self.normalizer.normalize(expression)
 
